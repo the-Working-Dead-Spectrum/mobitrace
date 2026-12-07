@@ -1,0 +1,127 @@
+import { defineConfig } from 'vite';
+import vue from '@vitejs/plugin-vue';
+import { VitePWA } from 'vite-plugin-pwa';
+import tailwindcss from '@tailwindcss/vite';
+import path from 'path';
+
+// Plugins array - conditionally include PWA only in production
+const plugins = [
+  tailwindcss(),
+  vue(),
+];
+
+if (process.env.NODE_ENV !== 'development') {
+  plugins.push(VitePWA({
+    registerType: 'autoUpdate',
+    includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
+    manifest: {
+      name: 'MobiTrace',
+      short_name: 'MobiTrace',
+      description: 'Suivi temps réel des bus SOTRA à Abidjan',
+      theme_color: '#FF6B35',
+      background_color: '#ffffff',
+      display: 'standalone',
+      orientation: 'portrait-primary',
+      scope: '/',
+      start_url: '/',
+      icons: [
+        {
+          src: 'pwa-192x192.png',
+          sizes: '192x192',
+          type: 'image/png',
+          purpose: 'any maskable',
+        },
+        {
+          src: 'pwa-512x512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'any maskable',
+        },
+      ],
+      categories: ['navigation', 'travel'],
+      screenshots: [],
+      shortcuts: [
+        {
+          name: 'Voir la carte',
+          short_name: 'Carte',
+          description: 'Ouvrir la carte des bus SOTRA',
+          url: '/map',
+          icons: [{ src: 'map-icon.png', sizes: '192x192' }],
+        },
+        {
+          name: 'Partager ma position',
+          short_name: 'Partager',
+          description: 'Démarrer le partage GPS',
+          url: '/share',
+          icons: [{ src: 'share-icon.png', sizes: '192x192' }],
+        },
+      ],
+    },
+    workbox: {
+      globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+      runtimeCaching: [
+        {
+          urlPattern: /^https:\/\/api\.maptiler\.com\/.*/i,
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'map-tiles',
+            expiration: { maxEntries: 500, maxAgeSeconds: 30 * 24 * 60 * 60 },
+          },
+        },
+        {
+          urlPattern: /^https:\/\/tiles\.openstreetmap\.org\/.*/i,
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'osm-tiles',
+            expiration: { maxEntries: 500, maxAgeSeconds: 30 * 24 * 60 * 60 },
+          },
+        },
+        {
+          urlPattern: /\/api\/.*/i,
+          handler: 'NetworkFirst',
+          options: {
+            cacheName: 'api-cache',
+            expiration: { maxEntries: 100, maxAgeSeconds: 5 * 60 },
+            networkTimeoutSeconds: 10,
+          },
+        },
+      ],
+    },
+    devOptions: {
+      enabled: true,
+    },
+  }));
+}
+
+export default defineConfig({
+  plugins: plugins,
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, './src'),
+    },
+  },
+  optimizeDeps: {
+    entries: ['index.html'],
+  },
+  server: {
+    port: 5173,
+    fs: {
+      deny: ['**/screens/**'],
+    },
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+      },
+      '/realtime': {
+        target: 'http://localhost:3000',
+        ws: true,
+      },
+    },
+  },
+  build: {
+    target: 'esnext',
+    minify: 'esbuild',
+    sourcemap: true,
+  },
+});

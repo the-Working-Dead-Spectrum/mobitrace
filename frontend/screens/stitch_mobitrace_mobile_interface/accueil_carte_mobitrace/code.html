@@ -1,0 +1,445 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accueil / Carte — MobiTrace Abidjan</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#123C43',
+        'on-primary': '#FFFFFF',
+        'secondary': '#16A6A0',
+        'on-secondary': '#202D30',
+        'success': '#269B62',
+        'on-success': '#192326',
+        'warning': '#F0A43A',
+        'on-warning': '#202D30',
+        'danger': '#D94B4B',
+        'on-danger': '#121212',
+        'background': '#F5F7F7',
+        'on-background': '#202D30',
+        'surface': '#FFFFFF',
+        'on-surface': '#202D30',
+        'outline': '#123C43',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&amp;family=Spline+Sans+Mono:wght@500;600&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto bg-background flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- App Header (Primary Deep Teal Identity) -->
+    <header class="bg-primary text-on-primary px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-secondary text-on-secondary" aria-hidden="true">
+          <span class="material-symbols-outlined text-[20px]">directions_bus</span>
+        </span>
+        <div class="flex flex-col">
+          <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-primary leading-tight">MobiTrace</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-primary/80">Abidjan · Pilote citoyen</span>
+        </div>
+      </div>
+      <a href="#transparence" aria-label="Informations et confidentialité" class="inline-flex items-center justify-center w-10 h-10 rounded-DEFAULT bg-primary text-on-primary border border-on-primary/20 hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">info</span>
+      </a>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col gap-gutter-md px-page-margin pt-gutter-md pb-gutter-lg">
+
+      <!-- Search Bar -->
+      <!-- COMPONENT: searchbar-standard -->
+      <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" class="w-full flex items-center bg-surface text-on-surface rounded-md border border-outline/20 shadow-sm px-gutter-md min-h-[48px] gap-gutter-sm focus-within:border-secondary focus-within:ring-1 focus-within:ring-secondary" onsubmit="event.preventDefault();">
+        <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">search</span>
+        <input id="search-line-input" type="search" aria-label="Rechercher une ligne ou un arrêt SOTRA" placeholder="Rechercher une ligne (ex. 19, Plateau…)" class="w-full bg-transparent border-0 p-0 font-body text-body-md text-on-surface placeholder:text-on-surface/60 focus:ring-0">
+        <button type="submit" aria-label="Lancer la recherche" class="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-background text-primary hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+        </button>
+      </form>
+
+      <!-- Quick Line Filter Strip -->
+      <div class="flex items-center gap-gutter-sm overflow-x-auto pb-gutter-xs" role="group" aria-label="Filtrer par ligne pilote">
+        <button type="button" data-line-filter="all" class="line-filter-btn shrink-0 inline-flex items-center px-gutter-md min-h-[36px] rounded-full bg-primary text-on-primary font-label text-label-sm">
+          <span data-design-text-token="label-sm">Toutes (4)</span>
+        </button>
+        <button type="button" data-line-filter="L19" class="line-filter-btn shrink-0 inline-flex items-center px-gutter-md min-h-[36px] rounded-full bg-surface text-on-surface border border-outline/20 font-mono text-mono-sm tabular-nums hover:border-secondary">
+          <span data-design-text-token="mono-sm">L19</span>
+        </button>
+        <button type="button" data-line-filter="L44" class="line-filter-btn shrink-0 inline-flex items-center px-gutter-md min-h-[36px] rounded-full bg-surface text-on-surface border border-outline/20 font-mono text-mono-sm tabular-nums hover:border-secondary">
+          <span data-design-text-token="mono-sm">L44</span>
+        </button>
+        <button type="button" data-line-filter="L27" class="line-filter-btn shrink-0 inline-flex items-center px-gutter-md min-h-[36px] rounded-full bg-surface text-on-surface border border-outline/20 font-mono text-mono-sm tabular-nums hover:border-secondary">
+          <span data-design-text-token="mono-sm">L27</span>
+        </button>
+        <button type="button" data-line-filter="L81" class="line-filter-btn shrink-0 inline-flex items-center px-gutter-md min-h-[36px] rounded-full bg-surface text-on-surface border border-outline/20 font-mono text-mono-sm tabular-nums hover:border-secondary">
+          <span data-design-text-token="mono-sm">L81</span>
+        </button>
+      </div>
+
+      <!-- Interactive Abidjan Map Viewport -->
+      <section aria-label="Carte des bus SOTRA à Abidjan" class="relative w-full rounded-lg border border-outline/20 bg-surface overflow-hidden shadow-sm">
+        <!-- Map Top Controls -->
+        <div class="absolute top-gutter-md left-gutter-md right-gutter-md z-10 flex items-center justify-between pointer-events-none">
+          <span class="pointer-events-auto inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded-DEFAULT bg-surface text-primary border border-outline/15 shadow-sm">
+            <span class="inline-block w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">4 bus localisés</span>
+          </span>
+          <!-- COMPONENT: button-icon -->
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Recentrer la carte sur Abidjan" class="pointer-events-auto inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface text-primary border border-outline/20 shadow-sm hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">my_location</span>
+          </button>
+        </div>
+
+        <!-- Crisp Urban Vector Map of Abidjan (Ebrie Lagoon, Plateau, Cocody, Adjame, Yopougon, Marcory) -->
+        <div class="relative w-full h-[225px] bg-background">
+          <svg viewBox="0 0 360 270" class="w-full h-full block" role="img" aria-label="Carte simplifiée d&#39;Abidjan avec lagune Ébrié et positions des bus">
+            <!-- Landmass -->
+            <rect x="0" y="0" width="360" height="270" class="fill-current text-background"></rect>
+
+            <!-- Urban Road Grid (Subtle) -->
+            <g class="stroke-current text-outline/10" stroke-width="1.5" fill="none">
+              <path d="M 15 55 L 345 55"></path>
+              <path d="M 20 95 L 340 85"></path>
+              <path d="M 10 130 L 350 120"></path>
+              <path d="M 75 15 L 85 160"></path>
+              <path d="M 155 15 L 165 170"></path>
+              <path d="M 245 15 L 250 165"></path>
+              <path d="M 40 220 L 330 220"></path>
+            </g>
+
+            <!-- Ebrie Lagoon (Water) -->
+            <path d="M 0 165 Q 65 148 125 168 T 240 158 T 360 172 L 360 212 Q 250 198 180 210 T 0 202 Z" class="fill-current text-primary/15"></path>
+
+            <!-- Bridges (Pont De Gaulle, Houphouet-Boigny, HKB) -->
+            <g class="stroke-current text-outline/40" stroke-width="3">
+              <line x1="150" y1="162" x2="155" y2="205"></line>
+              <line x1="185" y1="160" x2="190" y2="205"></line>
+              <line x1="265" y1="158" x2="270" y2="205"></line>
+            </g>
+
+            <!-- Active Route L19 (Cocody -> Plateau) -->
+            <path d="M 285 68 Q 235 88 205 112 T 165 148" fill="none" class="stroke-current text-secondary" stroke-width="3" stroke-dasharray="5 3"></path>
+            <!-- Active Route L44 (Yopougon -> Adjame) -->
+            <path d="M 48 82 Q 95 72 145 78" fill="none" class="stroke-current text-primary/50" stroke-width="2.5"></path>
+
+            <!-- Key Stops -->
+            <g class="fill-current text-surface stroke-current text-primary" stroke-width="2">
+              <circle cx="285" cy="68" r="4"></circle>
+              <circle cx="220" cy="100" r="4"></circle>
+              <circle cx="165" cy="148" r="4"></circle>
+              <circle cx="145" cy="78" r="4"></circle>
+            </g>
+
+            <!-- Neighborhood Labels -->
+            <g class="fill-current text-on-background/60 font-label text-[10px] font-semibold">
+              <text x="26" y="46">YOPOUGON</text>
+              <text x="128" y="64">ADJAMÉ</text>
+              <text x="242" y="48">COCODY</text>
+              <text x="135" y="142">PLATEAU</text>
+              <text x="168" y="236">TREICHVILLE</text>
+              <text x="255" y="238">MARCORY</text>
+            </g>
+          </svg>
+
+          <!-- Interactive Bus Markers overlaid on Map -->
+          <!-- Bus 1: L19 (Selected, Recoupé - Success) -->
+          <button type="button" data-bus-id="4182" onclick="selectBus(&#39;4182&#39;)" aria-label="Bus Ligne 19 véhicule 4182, Recoupé, il y a 2 min" class="bus-pin absolute left-[60%] top-[34%] -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-primary text-on-primary border-2 border-surface shadow-md ring-2 ring-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">L19</span>
+          </button>
+
+          <!-- Bus 2: L44 (Récent - Secondary) -->
+          <button type="button" data-bus-id="3904" onclick="selectBus(&#39;3904&#39;)" aria-label="Bus Ligne 44 véhicule 3904, Récent, il y a 4 min" class="bus-pin absolute left-[24%] top-[28%] -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-surface text-primary border border-primary shadow-sm hover:border-secondary">
+            <span class="w-2 h-2 rounded-full bg-secondary" aria-hidden="true"></span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">L44</span>
+          </button>
+
+          <!-- Bus 3: L27 (À vérifier / Ancien - Warning) -->
+          <button type="button" data-bus-id="2115" onclick="selectBus(&#39;2115&#39;)" aria-label="Bus Ligne 27 véhicule 2115, Ancien, il y a 11 min" class="bus-pin absolute left-[43%] top-[52%] -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-surface text-primary border border-primary shadow-sm hover:border-secondary">
+            <span class="w-2 h-2 rounded-full bg-warning" aria-hidden="true"></span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">L27</span>
+          </button>
+
+          <!-- Bus 4: L19 direction opposée (Récent - Secondary) -->
+          <button type="button" data-bus-id="4209" onclick="selectBus(&#39;4209&#39;)" aria-label="Bus Ligne 19 véhicule 4209, Récent, il y a 5 min" class="bus-pin absolute left-[74%] top-[78%] -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-surface text-primary border border-primary shadow-sm hover:border-secondary">
+            <span class="w-2 h-2 rounded-full bg-secondary" aria-hidden="true"></span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">L19</span>
+          </button>
+        </div>
+
+        <!-- Map Legend Footer -->
+        <div class="bg-surface px-gutter-md py-gutter-sm border-t border-outline/10 flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-md">
+            <span class="inline-flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Récent</span>
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-warning" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Ancien</span>
+            </span>
+          </div>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface/70">Données voyageurs</span>
+        </div>
+      </section>
+
+      <!-- Selected Bus Synthetic Card -->
+      <!-- COMPONENT: card-elevated -->
+      <article id="selected-bus-card" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="w-full bg-surface text-on-surface rounded-lg border border-outline/15 shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+        <header class="flex items-start justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <!-- COMPONENT: badge-numeric -->
+            <span id="sel-line" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center min-w-[40px] h-8 px-gutter-sm rounded-DEFAULT bg-primary text-on-primary font-mono tabular-nums">
+              <span data-design-text-token="mono-md">L19</span>
+            </span>
+            <div>
+              <h2 id="sel-direction" data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Cocody · Plateau</h2>
+              <p id="sel-vehicle" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface/80">Véh. 4182 · Dir. Gare Sud</p>
+            </div>
+          </div>
+          <!-- COMPONENT: badge-success -->
+          <span id="sel-status-badge" data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-success text-on-success font-label">
+            <span id="sel-status-icon" class="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>
+            <span id="sel-status-text" data-design-text-token="label-sm" class="font-label text-label-sm">Recoupé</span>
+          </span>
+        </header>
+        <div class="flex items-center justify-between pt-gutter-xs border-t border-outline/10">
+          <p id="sel-location" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface/80">Dernière position : près de St Jean</p>
+          <span id="sel-time" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">il y a 2 min</span>
+        </div>
+      </article>
+
+      <!-- Empty State Notice for Filtered Line (Hidden by default, shown when L81 is selected) -->
+      <!-- COMPONENT: card-action -->
+      <article id="empty-line-card" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="hidden w-full bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-sm">
+        <header>
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Aucune position récente sur la ligne 81</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface/80">L&#39;absence de bus visible ne signifie pas qu&#39;aucun bus ne circule.</p>
+        </header>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Vous voyagez sur cette ligne ? Partagez votre position pour informer les autres usagers.</p>
+      </article>
+
+      <!-- Primary CTA: Je partage ma position dans le bus (Secondary Turquoise Highlight) -->
+      <!-- COMPONENT: button-with-icon -->
+      <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-md py-gutter-md rounded-md bg-secondary text-on-secondary font-label shadow-sm hover:opacity-90 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-opacity duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">share_location</span>
+        <span data-design-text-token="label-lg">Je partage ma position dans le bus</span>
+      </button>
+
+      <!-- Recently Located Buses List -->
+      <section aria-label="Bus récemment localisés" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-primary">Bus localisés récemment</h2>
+          <a href="#lignes" data-design-text-token="label-sm" class="font-label text-label-sm text-primary underline underline-offset-4 hover:text-secondary">Toutes les lignes</a>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <!-- COMPONENT: card-interactive -->
+          <div role="button" tabindex="0" onclick="selectBus(&#39;3904&#39;)" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="w-full bg-surface text-on-surface rounded-md border border-outline/15 p-gutter-md flex items-center justify-between gap-gutter-md hover:border-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change cursor-pointer">
+            <div class="flex items-center gap-gutter-md">
+              <span class="inline-flex items-center justify-center min-w-[40px] h-9 px-gutter-sm rounded-DEFAULT bg-primary text-on-primary font-mono text-mono-md tabular-nums">L44</span>
+              <div>
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Yopougon · Adjamé</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface/80">Véhicule n° 3904 · Récent · il y a 4 min</p>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">chevron_right</span>
+          </div>
+
+          <!-- COMPONENT: card-interactive-2 -->
+          <div role="button" tabindex="0" onclick="selectBus(&#39;2115&#39;)" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="w-full bg-surface text-on-surface rounded-md border border-outline/15 p-gutter-md flex items-center justify-between gap-gutter-md hover:border-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change cursor-pointer">
+            <div class="flex items-center gap-gutter-md">
+              <span class="inline-flex items-center justify-center min-w-[40px] h-9 px-gutter-sm rounded-DEFAULT bg-primary text-on-primary font-mono text-mono-md tabular-nums">L27</span>
+              <div>
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Abobo · Plateau</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface/80">Véhicule n° 2115 · Ancien · il y a 11 min</p>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">chevron_right</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (Destination Shell) -->
+    <nav aria-label="Navigation principale" class="sticky bottom-0 z-20 bg-surface border-t border-outline/15 px-gutter-sm py-gutter-xs grid grid-cols-4 items-center">
+      <a href="#carte" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 py-gutter-xs text-primary">
+        <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">map</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Carte</span>
+      </a>
+      <a href="#lignes" class="flex flex-col items-center justify-center gap-0.5 py-gutter-xs text-on-surface/70 hover:text-primary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">route</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Lignes</span>
+      </a>
+      <a href="#signaler" class="flex flex-col items-center justify-center gap-0.5 py-gutter-xs text-on-surface/70 hover:text-primary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">report_problem</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Signaler</span>
+      </a>
+      <a href="#compte" class="flex flex-col items-center justify-center gap-0.5 py-gutter-xs text-on-surface/70 hover:text-primary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Compte</span>
+      </a>
+    </nav>
+
+  </div>
+
+  <script>
+    const buses = {
+      '4182': {
+        line: 'L19',
+        direction: 'Cocody · Plateau',
+        vehicle: 'Véhicule n° 4182 · Dir. Gare Sud',
+        location: 'Dernière position : près de St Jean',
+        time: 'il y a 2 min',
+        status: 'Recoupé',
+        icon: 'verified',
+        badgeClass: 'bg-success text-on-success'
+      },
+      '3904': {
+        line: 'L44',
+        direction: 'Yopougon · Adjamé',
+        vehicle: 'Véhicule n° 3904 · Dir. Adjamé Liberté',
+        location: 'Dernière position : Carrefour Siporex',
+        time: 'il y a 4 min',
+        status: 'Récent',
+        icon: 'schedule',
+        badgeClass: 'bg-secondary text-on-secondary'
+      },
+      '2115': {
+        line: 'L27',
+        direction: 'Abobo · Plateau',
+        vehicle: 'Véhicule n° 2115 · Dir. Plateau',
+        location: 'Dernière position : Bd Nangui Abrogoua',
+        time: 'il y a 11 min',
+        status: 'Ancien',
+        icon: 'history',
+        badgeClass: 'bg-warning text-on-warning'
+      },
+      '4209': {
+        line: 'L19',
+        direction: 'Plateau · Cocody',
+        vehicle: 'Véhicule n° 4209 · Dir. Angré',
+        location: 'Dernière position : Pont HKB / Marcory',
+        time: 'il y a 5 min',
+        status: 'Récent',
+        icon: 'schedule',
+        badgeClass: 'bg-secondary text-on-secondary'
+      }
+    };
+
+    function selectBus(id) {
+      const bus = buses[id];
+      if (!bus) return;
+      document.getElementById('selected-bus-card').classList.remove('hidden');
+      document.getElementById('empty-line-card').classList.add('hidden');
+      document.getElementById('sel-line').innerHTML = '<span data-design-text-token="mono-md">' + bus.line + '</span>';
+      document.getElementById('sel-direction').textContent = bus.direction;
+      document.getElementById('sel-vehicle').textContent = bus.vehicle;
+      document.getElementById('sel-location').textContent = bus.location;
+      document.getElementById('sel-time').textContent = bus.time;
+      document.getElementById('sel-status-text').textContent = bus.status;
+      document.getElementById('sel-status-icon').textContent = bus.icon;
+      const badge = document.getElementById('sel-status-badge');
+      badge.className = 'inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full font-label ' + bus.badgeClass;
+
+      document.querySelectorAll('.bus-pin').forEach(pin => {
+        if (pin.dataset.busId === id) {
+          pin.classList.add('bg-primary', 'text-on-primary', 'ring-2', 'ring-secondary', 'shadow-md');
+          pin.classList.remove('bg-surface', 'text-primary');
+        } else {
+          pin.classList.remove('bg-primary', 'text-on-primary', 'ring-2', 'ring-secondary', 'shadow-md');
+          pin.classList.add('bg-surface', 'text-primary');
+        }
+      });
+    }
+
+    document.querySelectorAll('.line-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const line = btn.dataset.lineFilter;
+        document.querySelectorAll('.line-filter-btn').forEach(b => {
+          b.classList.remove('bg-primary', 'text-on-primary');
+          b.classList.add('bg-surface', 'text-on-surface', 'border', 'border-outline/20');
+        });
+        btn.classList.add('bg-primary', 'text-on-primary');
+        btn.classList.remove('bg-surface', 'text-on-surface', 'border', 'border-outline/20');
+
+        if (line === 'L81') {
+          document.getElementById('selected-bus-card').classList.add('hidden');
+          document.getElementById('empty-line-card').classList.remove('hidden');
+        } else {
+          document.getElementById('empty-line-card').classList.add('hidden');
+          document.getElementById('selected-bus-card').classList.remove('hidden');
+          if (line === 'L44') selectBus('3904');
+          else if (line === 'L27') selectBus('2115');
+          else selectBus('4182');
+        }
+      });
+    });
+  </script>
+
+
+</body></html>

@@ -1,0 +1,194 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Confirmation de fin de trajet — MobiTrace Abidjan</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#123C43',
+        'on-primary': '#FFFFFF',
+        'secondary': '#16A6A0',
+        'on-secondary': '#202D30',
+        'success': '#269B62',
+        'on-success': '#192326',
+        'warning': '#F0A43A',
+        'on-warning': '#202D30',
+        'danger': '#D94B4B',
+        'on-danger': '#121212',
+        'background': '#F5F7F7',
+        'on-background': '#202D30',
+        'surface': '#FFFFFF',
+        'on-surface': '#202D30',
+        'outline': '#123C43',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&amp;family=Spline+Sans+Mono:wght@500;600&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto bg-background flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Task Flow Header (Primary Deep Teal Identity) -->
+    <header class="bg-primary text-on-primary px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../accueil-carte/AccueilCarte.html" aria-label="Retour à la carte" class="inline-flex items-center justify-center w-10 h-10 rounded-DEFAULT bg-primary text-on-primary border border-on-primary/20 hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </a>
+        <div class="flex flex-col">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-primary leading-tight">Fin de trajet</h1>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-primary/80">MobiTrace · Abidjan</span>
+        </div>
+      </div>
+      <!-- COMPONENT: badge-success -->
+      <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-success text-on-success font-label">
+        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Terminé</span>
+      </span>
+    </header>
+
+    <!-- Main Focused Content -->
+    <main class="flex-1 flex flex-col gap-gutter-lg px-page-margin py-gutter-xl">
+
+      <!-- Confirmation Banner Card -->
+      <section aria-label="Confirmation d&#39;arrêt du partage" class="w-full bg-surface text-on-surface rounded-lg border border-outline/15 shadow-sm p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
+        <span class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-success text-on-success" aria-hidden="true">
+          <span class="material-symbols-outlined text-[28px]">check</span>
+        </span>
+        <div class="flex flex-col gap-gutter-xs">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-primary text-balance">Partage de position arrêté</h2>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface/85 text-pretty max-w-prose">
+            Merci pour votre contribution. Votre téléphone ne partage plus sa position.
+          </p>
+        </div>
+      </section>
+
+      <!-- Trip Summary Card -->
+      <!-- COMPONENT: card-elevated -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="w-full bg-surface text-on-surface rounded-lg border border-outline/15 shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary uppercase">Récapitulatif du trajet</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface/70 tabular-nums">Fin à 08:24</span>
+        </header>
+
+        <div class="flex items-center gap-gutter-md">
+          <!-- COMPONENT: badge-numeric -->
+          <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center min-w-[48px] h-11 px-gutter-sm rounded-DEFAULT bg-primary text-on-primary font-mono tabular-nums shrink-0">
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md">L19</span>
+          </span>
+          <div class="flex flex-col gap-0.5">
+            <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Cocody · Plateau</h3>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface/80">Dir. Gare Sud · Véh. n° 4182</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-sm pt-gutter-sm border-t border-outline/10">
+          <div class="bg-background rounded-DEFAULT px-gutter-md py-gutter-sm flex flex-col gap-0.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface/70">Durée partagée</span>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary tabular-nums">14 min 32 s</span>
+          </div>
+          <div class="bg-background rounded-DEFAULT px-gutter-md py-gutter-sm flex flex-col gap-0.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface/70">Dernier arrêt</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">Plateau · Gare Sud</span>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-gutter-sm pt-gutter-xs border-t border-outline/10">
+          <span class="material-symbols-outlined text-primary text-[18px] mt-0.5 shrink-0" aria-hidden="true">shield</span>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface/80 text-pretty">
+            Aucune donnée personnelle n&#39;a été associée à ce trajet.
+          </p>
+        </div>
+      </article>
+
+      <!-- Actions -->
+      <div class="flex flex-col gap-gutter-sm mt-auto">
+        <!-- Primary CTA: Revenir à la carte (Secondary Turquoise Highlight) -->
+        <!-- COMPONENT: button-with-icon -->
+        <a href="../accueil-carte/AccueilCarte.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-md py-gutter-md rounded-md bg-secondary text-on-secondary font-label shadow-sm hover:opacity-90 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-opacity duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">map</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Revenir à la carte</span>
+        </a>
+
+        <!-- Secondary Action: Signaler une observation -->
+        <!-- COMPONENT: button-secondary -->
+        <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-lg py-gutter-md rounded-md bg-surface text-primary border border-outline/25 font-label hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">report_problem</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Signaler un incident sur la ligne 19</span>
+        </button>
+
+        <div class="pt-gutter-xs text-center">
+          <a href="#nouveau-partage" data-design-text-token="label-sm" class="font-label text-label-sm text-primary underline underline-offset-4 hover:text-secondary">
+            Partager un autre trajet en bus
+          </a>
+        </div>
+      </div>
+
+    </main>
+
+  </div>
+
+
+</body></html>

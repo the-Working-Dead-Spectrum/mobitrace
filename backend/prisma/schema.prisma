@@ -1,0 +1,214 @@
+// Prisma Schema for MobiTrace
+// Database: PostgreSQL + PostGIS
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enum for sharing session status
+enum SharingStatus {
+  PENDING      // Waiting for GPS to start
+  ACTIVE       // Currently sharing position
+  SUSPECTED_END // Trip end suspected, awaiting confirmation
+  TERMINUS_REACHED // Terminus confirmed reached
+  STOPPED      // User manually stopped sharing
+  EXPIRED      // Session expired due to inactivity
+}
+
+// Enum for vehicle type
+enum VehicleType {
+  BUS
+  ARTICULATED_BUS
+  MINIBUS
+}
+
+// Lines SOTRA
+model Line {
+  id            String   @id @default(cuid())
+  code          String   @unique // e.g., "1", "15", "34"
+  name          String   // e.g., "Yopougon - Plateau"
+  description   String?
+  color         String   @default("#FF6B35") // Hex color for map display
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  routes        Route[]
+  vehicles      Vehicle[]
+  sharingSessions SharingSession[]
+
+  @@map("lines")
+}
+
+// Geographic route/trace for a line (PostGIS LineString)
+model Route {
+  id          String  @id @default(cuid())
+  lineId      String
+  line        Line    @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  direction   String  // "aller" or "retour"
+  geometry    Unsupported("geometry(LineString, 4326)") // PostGIS LineString
+  distance    Float   // Total distance in meters
+  duration    Int     // Estimated duration in minutes
+  isActive    Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  stops       Stop[]
+  sharingSessions SharingSession[]
+
+  @@unique([lineId, direction])
+  @@map("routes")
+}
+
+// Stops/Arrêts along a route
+model Stop {
+  id          String   @id @default(cuid())
+  routeId     String
+  route       Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  name        String
+  code        String   // Stop code
+  sequence    Int      // Order along the route
+  geometry    Unsupported("geometry(Point, 4326)") // PostGIS Point
+  isTerminus  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([routeId, sequence])
+  @@map("stops")
+}
+
+// Vehicles/Buses
+model Vehicle {
+  id            String       @id @default(cuid())
+  plateNumber   String       @unique // Immatriculation
+  lineId        String
+  line          Line         @relation(fields: [lineId], references: [id])
+  type          VehicleType  @default(BUS)
+  capacity      Int?
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  sharingSessions SharingSession[]
+  positions       VehiclePosition[]
+
+  @@map("vehicles")
+}
+
+// Active vehicle positions (cached in Redis, persisted periodically)
+model VehiclePosition {
+  id          String   @id @default(cuid())
+  vehicleId   String
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  latitude    Float
+  longitude   Float
+  altitude    Float?
+  speed       Float?   // km/h
+  heading     Float?   // degrees
+  accuracy    Float?   // meters
+  timestamp   DateTime @db.Timestamptz(6)
+  createdAt   DateTime @default(now())
+
+  @@index([vehicleId, timestamp(sort: Desc)])
+  @@map("vehicle_positions")
+}
+
+// Sharing sessions - when a user voluntarily shares GPS
+model SharingSession {
+  id              String        @id @default(cuid())
+  sessionToken    String        @unique @default(cuid()) // Public token for PWA
+  lineId          String
+  line            Line          @relation(fields: [lineId], references: [id])
+  vehicleId       String?
+  vehicle         Vehicle?      @relation(fields: [vehicleId], references: [id])
+  routeId         String?
+  route           Route?        @relation(fields: [routeId], references: [id])
+  direction       String?       // "aller" or "retour"
+  status          SharingStatus @default(PENDING)
+  contributorId   String?       // Optional: anonymous or registered user ID
+  contributorName String?       // Optional display name
+  consentGiven    Boolean       @default(false)
+  consentAt       DateTime?
+  startedAt       DateTime?
+  endedAt         DateTime?
+  terminusReachedAt DateTime?
+  suspectedEndAt  DateTime?
+  lastPositionAt  DateTime?
+  lastLatitude    Float?
+  lastLongitude   Float?
+  lastAccuracy    Float?
+  totalPositions  Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  positions       SharedPosition[]
+  tripEvents      TripEvent[]
+
+  @@index([status])
+  @@index([vehicleId, status])
+  @@index([sessionToken])
+  @@map("sharing_sessions")
+}
+
+// Individual GPS positions shared during a session
+model SharedPosition {
+  id            String   @id @default(cuid())
+  sessionId     String
+  session       SharingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  latitude      Float
+  longitude     Float
+  altitude      Float?
+  speed         Float?   // km/h
+  heading       Float?   // degrees
+  accuracy      Float    // meters
+  isValidated   Boolean  @default(false) // Validated by backend
+  timestamp     DateTime @db.Timestamptz(6)
+  createdAt     DateTime @default(now())
+
+  @@index([sessionId, timestamp(sort: Desc)])
+  @@map("shared_positions")
+}
+
+// Trip monitoring events for detection logic
+model TripEvent {
+  id            String   @id @default(cuid())
+  sessionId     String
+  session       SharingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  eventType     String   // "suspected_end", "terminus_reached", "deviation_detected", "stopped"
+  description   String?
+  metadata      Json?    // Additional event data
+  createdAt     DateTime @default(now())
+
+  @@index([sessionId, createdAt(sort: Desc)])
+  @@map("trip_events")
+}
+
+// Contributors (optional - for future registration)
+model Contributor {
+  id            String   @id @default(cuid())
+  deviceId      String   @unique // Device fingerprint
+  name          String?
+  phone         String?  // Optional for notifications
+  totalSessions Int      @default(0)
+  totalDistance Float    @default(0) // km
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("contributors")
+}
+
+// System configuration
+model SystemConfig {
+  key         String @id
+  value       Json
+  description String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_config")
+}

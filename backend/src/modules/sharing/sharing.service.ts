@@ -1,0 +1,343 @@
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { RedisService, SharingSessionData } from '../../infrastructure/redis/redis.service';
+import { QueueService, TripMonitoringJobData } from '../../infrastructure/queues/queue.service';
+import { CreateSharingSessionDto, SharePositionDto, StopSharingDto, SharingStatus } from '../../common/validators/dto';
+import { v4 as uuidv4 } from 'crypto';
+
+@Injectable()
+export class SharingService {
+  constructor(
+    private prisma: PrismaService,
+    private redis: RedisService,
+    private queue: QueueService,
+  ) {}
+
+  // Start a new sharing session
+  async startSession(data: CreateSharingSessionDto, contributorId?: string) {
+    // Validate line exists
+    const line = await this.prisma.line.findUnique({ where: { id: data.lineId } });
+    if (!line) throw new NotFoundException('Line not found');
+
+    // Validate vehicle if provided
+    if (data.vehicleId) {
+      const vehicle = await this.prisma.vehicle.findUnique({ where: { id: data.vehicleId } });
+      if (!vehicle || vehicle.lineId !== data.lineId) {
+        throw new BadRequestException('Vehicle does not belong to this line');
+      }
+    }
+
+    // Validate route if provided
+    if (data.routeId) {
+      const route = await this.prisma.route.findUnique({ where: { id: data.routeId } });
+      if (!route || route.lineId !== data.lineId) {
+        throw new BadRequestException('Route does not belong to this line');
+      }
+    }
+
+    const session = await this.prisma.sharingSession.create({
+      data: {
+        lineId: data.lineId,
+        vehicleId: data.vehicleId,
+        routeId: data.routeId,
+        direction: data.direction,
+        contributorId,
+        contributorName: data.contributorName,
+        status: SharingStatus.PENDING,
+      },
+    });
+
+    // Cache in Redis
+    const sessionData: SharingSessionData = {
+      sessionId: session.id,
+      sessionToken: session.sessionToken,
+      lineId: session.lineId,
+      vehicleId: session.vehicleId,
+      routeId: session.routeId,
+      direction: session.direction,
+      status: session.status,
+      contributorId: session.contributorId,
+      contributorName: session.contributorName,
+      totalPositions: 0,
+    };
+    await this.redis.setSharingSession(session.id, sessionData);
+
+    return session;
+  }
+
+  // Get session by token (public access for PWA)
+  async getSessionByToken(token: string) {
+    const session = await this.prisma.sharingSession.findUnique({
+      where: { sessionToken: token },
+      include: {
+        line: true,
+        vehicle: true,
+        route: true,
+        positions: { orderBy: { timestamp: 'desc' }, take: 1 },
+      },
+    });
+    if (!session) throw new NotFoundException('Session not found');
+    return session;
+  }
+
+  // Get session by ID (internal)
+  async getSessionById(id: string) {
+    const session = await this.prisma.sharingSession.findUnique({
+      where: { id },
+      include: { line: true, vehicle: true, route: true },
+    });
+    if (!session) throw new NotFoundException('Session not found');
+    return session;
+  }
+
+  // Contributor gives consent and starts sharing
+  async giveConsent(sessionId: string) {
+    const session = await this.prisma.sharingSession.update({
+      where: { id: sessionId },
+      data: {
+        status: SharingStatus.ACTIVE,
+        consentGiven: true,
+        consentAt: new Date(),
+        startedAt: new Date(),
+      },
+    });
+
+    // Update cache
+    const cached = await this.redis.getSharingSession(sessionId);
+    if (cached) {
+      cached.status = SharingStatus.ACTIVE;
+      cached.consentGiven = true;
+      await this.redis.setSharingSession(sessionId, cached);
+    }
+
+    return session;
+  }
+
+  // Receive GPS position from contributor
+  async sharePosition(sessionId: string, data: SharePositionDto) {
+    const session = await this.getSessionById(sessionId);
+    
+    if (session.status !== SharingStatus.ACTIVE) {
+      throw new BadRequestException(`Cannot share position: session is ${session.status}`);
+    }
+
+    // Validate position accuracy
+    if (data.accuracy > 100) {
+      throw new BadRequestException('GPS accuracy too low (>100m)');
+    }
+
+    // Save position
+    const position = await this.prisma.sharedPosition.create({
+      data: {
+        sessionId,
+        latitude: data.latitude,
+        longitude: data.longitude,
+        altitude: data.altitude,
+        speed: data.speed,
+        heading: data.heading,
+        accuracy: data.accuracy,
+        timestamp: new Date(data.timestamp),
+      },
+    });
+
+    // Update session
+    await this.prisma.sharingSession.update({
+      where: { id: sessionId },
+      data: {
+        lastLatitude: data.latitude,
+        lastLongitude: data.longitude,
+        lastAccuracy: data.accuracy,
+        lastPositionAt: new Date(data.timestamp),
+        totalPositions: { increment: 1 },
+      },
+    });
+
+    // Update Redis cache
+    const cached = await this.redis.getSharingSession(sessionId);
+    if (cached) {
+      cached.lastLatitude = data.latitude;
+      cached.lastLongitude = data.longitude;
+      cached.lastAccuracy = data.accuracy;
+      cached.lastPositionAt = data.timestamp;
+      cached.totalPositions += 1;
+      await this.redis.setSharingSession(sessionId, cached);
+    }
+
+    // Queue for trip monitoring
+    await this.queue.addTripMonitoringJob({
+      sessionId,
+      position: {
+        latitude: data.latitude,
+        longitude: data.longitude,
+        speed: data.speed,
+        heading: data.heading,
+        accuracy: data.accuracy,
+        timestamp: data.timestamp,
+      },
+    });
+
+    // Queue for position broadcasting
+    await this.queue.addPositionJob({
+      sessionId,
+      vehicleId: session.vehicleId,
+      lineId: session.lineId,
+      latitude: data.latitude,
+      longitude: data.longitude,
+      speed: data.speed,
+      heading: data.heading,
+      accuracy: data.accuracy,
+      timestamp: data.timestamp,
+    });
+
+    return position;
+  }
+
+  // Stop sharing session
+  async stopSession(sessionId: string, data: StopSharingDto) {
+    const session = await this.prisma.sharingSession.update({
+      where: { id: sessionId },
+      data: {
+        status: SharingStatus.STOPPED,
+        endedAt: new Date(),
+      },
+    });
+
+    // Remove from Redis
+    await this.redis.deleteSharingSession(sessionId);
+
+    // Queue notification
+    await this.queue.addNotificationJob({
+      type: 'session_stopped',
+      sessionId,
+      sessionToken: session.sessionToken,
+      data: { reason: data.reason },
+    });
+
+    return session;
+  }
+
+  // Update session status (called by trip monitoring)
+  async updateStatus(sessionId: string, status: SharingStatus) {
+    const session = await this.prisma.sharingSession.update({
+      where: { id: sessionId },
+      data: { status },
+    });
+
+    const cached = await this.redis.getSharingSession(sessionId);
+    if (cached) {
+      cached.status = status;
+      await this.redis.setSharingSession(sessionId, cached);
+    }
+
+    return session;
+  }
+
+  // Mark terminus reached
+  async markTerminusReached(sessionId: string) {
+    const session = await this.prisma.sharingSession.update({
+      where: { id: sessionId },
+      data: {
+        status: SharingStatus.TERMINUS_REACHED,
+        terminusReachedAt: new Date(),
+        endedAt: new Date(),
+      },
+    });
+
+    await this.redis.deleteSharingSession(sessionId);
+
+    await this.queue.addNotificationJob({
+      type: 'terminus_reached',
+      sessionId,
+      sessionToken: session.sessionToken,
+    });
+
+    return session;
+  }
+
+  // Mark suspected end
+  async markSuspectedEnd(sessionId: string) {
+    const session = await this.prisma.sharingSession.update({
+      where: { id: sessionId },
+      data: {
+        status: SharingStatus.SUSPECTED_END,
+        suspectedEndAt: new Date(),
+      },
+    });
+
+    const cached = await this.redis.getSharingSession(sessionId);
+    if (cached) {
+      cached.status = SharingStatus.SUSPECTED_END;
+      await this.redis.setSharingSession(sessionId, cached);
+    }
+
+    await this.queue.addNotificationJob({
+      type: 'trip_end_suspected',
+      sessionId,
+      sessionToken: session.sessionToken,
+    });
+
+    return session;
+  }
+
+  // Get active sessions for a line
+  async getActiveSessions(lineId: string) {
+    return this.prisma.sharingSession.findMany({
+      where: {
+        lineId,
+        status: { in: [SharingStatus.ACTIVE, SharingStatus.SUSPECTED_END] },
+      },
+      include: { vehicle: true, route: true },
+      orderBy: { startedAt: 'desc' },
+    });
+  }
+
+  // Get session stats
+  async getSessionStats(sessionId: string) {
+    const session = await this.getSessionById(sessionId);
+    const positions = await this.prisma.sharedPosition.findMany({
+      where: { sessionId },
+      orderBy: { timestamp: 'asc' },
+    });
+
+    const totalDistance = this.calculateDistance(positions);
+    const duration = session.endedAt 
+      ? session.endedAt.getTime() - session.startedAt?.getTime() 
+      : Date.now() - session.startedAt?.getTime();
+
+    return {
+      session,
+      totalPositions: positions.length,
+      totalDistanceKm: totalDistance,
+      durationMinutes: Math.floor(duration / 60000),
+      averageSpeed: duration > 0 ? (totalDistance / (duration / 3600000)) : 0,
+    };
+  }
+
+  private calculateDistance(positions: { latitude: number; longitude: number }[]): number {
+    if (positions.length < 2) return 0;
+    let total = 0;
+    for (let i = 1; i < positions.length; i++) {
+      total += this.haversineDistance(
+        positions[i - 1].latitude,
+        positions[i - 1].longitude,
+        positions[i].latitude,
+        positions[i].longitude,
+      );
+    }
+    return total;
+  }
+
+  private haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371; // Earth radius in km
+    const dLat = this.toRad(lat2 - lat1);
+    const dLon = this.toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(this.toRad(lat1)) * Math.cos(this.toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  private toRad(deg: number): number {
+    return deg * (Math.PI / 180);
+  }
+}

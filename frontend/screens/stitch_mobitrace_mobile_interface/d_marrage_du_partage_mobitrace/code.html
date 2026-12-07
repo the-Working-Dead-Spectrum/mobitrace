@@ -1,0 +1,300 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Démarrage du partage — MobiTrace Abidjan</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#123C43',
+        'on-primary': '#FFFFFF',
+        'secondary': '#16A6A0',
+        'on-secondary': '#202D30',
+        'success': '#269B62',
+        'on-success': '#192326',
+        'warning': '#F0A43A',
+        'on-warning': '#202D30',
+        'danger': '#D94B4B',
+        'on-danger': '#121212',
+        'background': '#F5F7F7',
+        'on-background': '#202D30',
+        'surface': '#FFFFFF',
+        'on-surface': '#202D30',
+        'outline': '#123C43',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&amp;family=Spline+Sans+Mono:wght@500;600&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto bg-background flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Task Flow Header (Primary Deep Teal Identity) -->
+    <header class="bg-primary text-on-primary px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../accueil-carte/AccueilCarte.html" aria-label="Retour à la carte" class="inline-flex items-center justify-center w-10 h-10 rounded-DEFAULT bg-primary text-on-primary border border-on-primary/20 hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <div class="flex flex-col">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-primary leading-tight">Démarrer le partage</h1>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-primary/80">Déclaration du bus SOTRA</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Focused Form Content -->
+    <main class="flex-1 flex flex-col gap-gutter-lg px-page-margin py-gutter-lg">
+
+      <!-- Step 1: Line Search -->
+      <section aria-labelledby="step-line-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h2 id="step-line-heading" data-design-text-token="title-md" class="font-title text-title-md text-primary">1. Ligne SOTRA</h2>
+          <span id="selected-line-pill" class="inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded-DEFAULT bg-primary text-on-primary">
+            <span id="selected-line-code" data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">L19</span>
+            <span id="selected-line-name" data-design-text-token="label-sm" class="font-label text-label-sm">Cocody ↔ Plateau</span>
+          </span>
+        </div>
+
+        <!-- COMPONENT: searchbar-with-suggestions -->
+        <form data-component-id="searchbar-with-suggestions" data-component-type="searchbar" data-component-variant="with-suggestions" role="search" class="w-full flex flex-col gap-gutter-xs" onsubmit="event.preventDefault();">
+          <div class="flex items-center bg-background text-on-surface rounded-DEFAULT border border-outline/25 px-gutter-md min-h-[48px] gap-gutter-sm focus-within:border-secondary focus-within:ring-1 focus-within:ring-secondary">
+            <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">search</span>
+            <input id="line-search-input" type="search" aria-label="Rechercher une ligne SOTRA" placeholder="Rechercher une ligne (ex. 19, Cocody…)" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="line-suggestions-list" oninput="filterLines(this.value)" class="w-full bg-transparent border-0 p-0 font-body text-body-md text-on-surface placeholder:text-on-surface/60 focus:ring-0">
+          </div>
+          <ul id="line-suggestions-list" role="listbox" aria-label="Lignes disponibles" class="bg-surface text-on-surface rounded-DEFAULT border border-outline/15 divide-y divide-outline/10 overflow-hidden">
+            <li role="option" data-line="L19" onclick="selectLine(&#39;L19&#39;)" class="line-suggestion px-gutter-md py-gutter-sm flex items-center justify-between bg-background cursor-pointer hover:bg-background">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Ligne 19 · Cocody ↔ Plateau</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">L19</span>
+            </li>
+            <li role="option" data-line="L44" onclick="selectLine(&#39;L44&#39;)" class="line-suggestion px-gutter-md py-gutter-sm flex items-center justify-between cursor-pointer hover:bg-background">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Ligne 44 · Yopougon ↔ Adjamé</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">L44</span>
+            </li>
+            <li role="option" data-line="L27" onclick="selectLine(&#39;L27&#39;)" class="line-suggestion px-gutter-md py-gutter-sm flex items-center justify-between cursor-pointer hover:bg-background">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Ligne 27 · Abobo ↔ Plateau</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">L27</span>
+            </li>
+          </ul>
+        </form>
+      </section>
+
+      <!-- Step 2: Direction Selection -->
+      <section aria-labelledby="step-dir-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
+        <div class="flex flex-col gap-0.5">
+          <h2 id="step-dir-heading" data-design-text-token="title-md" class="font-title text-title-md text-primary">2. Direction du bus</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface/80">Évite de confondre deux bus circulant en sens opposé.</p>
+        </div>
+
+        <div class="grid grid-cols-1 gap-gutter-sm" role="radiogroup" aria-label="Sens de circulation">
+          <button type="button" id="dir-btn-0" onclick="selectDirection(0)" class="dir-choice w-full text-left px-gutter-md py-gutter-sm min-h-[48px] rounded-DEFAULT bg-primary text-on-primary border border-primary flex items-center justify-between gap-gutter-sm">
+            <span id="dir-label-0" data-design-text-token="label-lg" class="font-label text-label-lg">Vers Plateau · Gare Sud</span>
+            <span id="dir-icon-0" class="material-symbols-outlined text-[20px]" aria-hidden="true">radio_button_checked</span>
+          </button>
+          <button type="button" id="dir-btn-1" onclick="selectDirection(1)" class="dir-choice w-full text-left px-gutter-md py-gutter-sm min-h-[48px] rounded-DEFAULT bg-background text-on-surface border border-outline/20 flex items-center justify-between gap-gutter-sm hover:border-secondary">
+            <span id="dir-label-1" data-design-text-token="label-lg" class="font-label text-label-lg">Vers Cocody · Angré</span>
+            <span id="dir-icon-1" class="material-symbols-outlined text-[20px] text-on-surface/60" aria-hidden="true">radio_button_unchecked</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Step 3: Distinct Vehicle Number -->
+      <section aria-labelledby="step-vehicle-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
+        <div class="flex flex-col gap-0.5">
+          <h2 id="step-vehicle-heading" data-design-text-token="title-md" class="font-title text-title-md text-primary">3. Numéro du véhicule</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface/80">Distinct du numéro de ligne SOTRA.</p>
+        </div>
+
+        <div id="vehicle-input-group" class="flex items-center bg-background rounded-DEFAULT border border-outline/25 px-gutter-md min-h-[48px] gap-gutter-sm focus-within:border-secondary focus-within:ring-1 focus-within:ring-secondary">
+          <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">directions_bus</span>
+          <input id="vehicle-number-input" type="text" inputmode="numeric" maxlength="6" value="4182" aria-label="Numéro propre du véhicule" placeholder="Ex. 4182" class="w-full bg-transparent border-0 p-0 font-mono text-mono-md text-primary placeholder:text-on-surface/50 focus:ring-0 tabular-nums">
+        </div>
+
+        <label class="flex items-center gap-gutter-sm cursor-pointer select-none">
+          <input id="unknown-vehicle-checkbox" type="checkbox" onchange="toggleUnknownVehicle()" class="w-5 h-5 rounded-sm border-outline/40 text-primary focus:ring-secondary">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Numéro absent ou illisible (fiabilité réduite)</span>
+        </label>
+
+        <div id="unknown-vehicle-note" class="hidden bg-warning/20 border border-warning rounded-DEFAULT px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+          <span class="material-symbols-outlined text-on-warning text-[18px] mt-0.5 shrink-0" aria-hidden="true">info</span>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-warning text-pretty">
+            La position sera affichée avec le statut « À vérifier » sans fusion avec un véhicule identifié.
+          </p>
+        </div>
+      </section>
+
+      <!-- Step 4: Explanation & Explicit Consent -->
+      <section aria-labelledby="step-consent-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
+        <h2 id="step-consent-heading" data-design-text-token="title-md" class="font-title text-title-md text-primary">4. Consentement au partage</h2>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface/85 text-pretty">
+          Votre position est partagée anonymement pendant le trajet pour aider les voyageurs à l&#39;arrêt. Vous pouvez l&#39;arrêter à tout moment.
+        </p>
+        <label class="flex items-start gap-gutter-sm bg-background rounded-DEFAULT p-gutter-md border border-outline/15 cursor-pointer select-none">
+          <input id="consent-checkbox" type="checkbox" checked onchange="updateStartButton()" class="w-5 h-5 mt-0.5 rounded-sm border-outline/40 text-secondary focus:ring-secondary shrink-0">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface font-normal">
+            J&#39;accepte de partager ma position pendant ce trajet en bus SOTRA.
+          </span>
+        </label>
+      </section>
+
+      <!-- Primary CTA: Démarrer le partage (Secondary Turquoise Highlight) -->
+      <!-- COMPONENT: button-with-icon -->
+      <a id="start-sharing-btn" href="../partage-en-cours/PartageEnCours.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-14 px-gutter-md py-gutter-md rounded-md bg-secondary text-on-secondary font-label shadow-sm hover:opacity-90 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-opacity duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">share_location</span>
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Démarrer le partage</span>
+      </a>
+
+    </main>
+
+  </div>
+
+  <script>
+    const lineData = {
+      'L19': { name: 'Cocody ↔ Plateau', dirs: ['Vers Plateau · Gare Sud', 'Vers Cocody · Angré'] },
+      'L44': { name: 'Yopougon ↔ Adjamé', dirs: ['Vers Adjamé · Liberté', 'Vers Yopougon · Siporex'] },
+      'L27': { name: 'Abobo ↔ Plateau', dirs: ['Vers Plateau · Cité Adm.', 'Vers Abobo · Mairie'] },
+      'L81': { name: 'Marcory ↔ Plateau', dirs: ['Vers Plateau · Gare Sud', 'Vers Marcory · Zone 4'] }
+    };
+
+    function selectLine(code) {
+      const info = lineData[code];
+      if (!info) return;
+      document.getElementById('selected-line-code').textContent = code;
+      document.getElementById('selected-line-name').textContent = info.name;
+      document.getElementById('dir-label-0').textContent = info.dirs[0];
+      document.getElementById('dir-label-1').textContent = info.dirs[1];
+
+      document.querySelectorAll('.line-suggestion').forEach(item => {
+        if (item.dataset.line === code) {
+          item.classList.add('bg-background');
+        } else {
+          item.classList.remove('bg-background');
+        }
+      });
+    }
+
+    function filterLines(query) {
+      const q = query.trim().toLowerCase();
+      document.querySelectorAll('.line-suggestion').forEach(item => {
+        const text = item.textContent.toLowerCase();
+        item.classList.toggle('hidden', q.length > 0 && !text.includes(q));
+      });
+    }
+
+    function selectDirection(idx) {
+      const btn0 = document.getElementById('dir-btn-0');
+      const btn1 = document.getElementById('dir-btn-1');
+      const icon0 = document.getElementById('dir-icon-0');
+      const icon1 = document.getElementById('dir-icon-1');
+
+      if (idx === 0) {
+        btn0.className = 'dir-choice w-full text-left px-gutter-md py-gutter-sm min-h-[48px] rounded-DEFAULT bg-primary text-on-primary border border-primary flex items-center justify-between gap-gutter-sm';
+        btn1.className = 'dir-choice w-full text-left px-gutter-md py-gutter-sm min-h-[48px] rounded-DEFAULT bg-background text-on-surface border border-outline/20 flex items-center justify-between gap-gutter-sm hover:border-secondary';
+        icon0.textContent = 'radio_button_checked';
+        icon0.className = 'material-symbols-outlined text-[20px]';
+        icon1.textContent = 'radio_button_unchecked';
+        icon1.className = 'material-symbols-outlined text-[20px] text-on-surface/60';
+      } else {
+        btn1.className = 'dir-choice w-full text-left px-gutter-md py-gutter-sm min-h-[48px] rounded-DEFAULT bg-primary text-on-primary border border-primary flex items-center justify-between gap-gutter-sm';
+        btn0.className = 'dir-choice w-full text-left px-gutter-md py-gutter-sm min-h-[48px] rounded-DEFAULT bg-background text-on-surface border border-outline/20 flex items-center justify-between gap-gutter-sm hover:border-secondary';
+        icon1.textContent = 'radio_button_checked';
+        icon1.className = 'material-symbols-outlined text-[20px]';
+        icon0.textContent = 'radio_button_unchecked';
+        icon0.className = 'material-symbols-outlined text-[20px] text-on-surface/60';
+      }
+    }
+
+    function toggleUnknownVehicle() {
+      const checked = document.getElementById('unknown-vehicle-checkbox').checked;
+      const input = document.getElementById('vehicle-number-input');
+      const group = document.getElementById('vehicle-input-group');
+      const note = document.getElementById('unknown-vehicle-note');
+
+      input.disabled = checked;
+      if (checked) {
+        input.value = '';
+        group.classList.add('opacity-50');
+        note.classList.remove('hidden');
+      } else {
+        input.value = '4182';
+        group.classList.remove('opacity-50');
+        note.classList.add('hidden');
+      }
+    }
+
+    function updateStartButton() {
+      const agreed = document.getElementById('consent-checkbox').checked;
+      const btn = document.getElementById('start-sharing-btn');
+      if (agreed) {
+        btn.classList.remove('opacity-45', 'pointer-events-none');
+        btn.setAttribute('aria-disabled', 'false');
+      } else {
+        btn.classList.add('opacity-45', 'pointer-events-none');
+        btn.setAttribute('aria-disabled', 'true');
+      }
+    }
+  </script>
+
+
+</body></html>
