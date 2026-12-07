@@ -2,8 +2,8 @@ import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
 import maplibregl from 'maplibre-gl';
 import type { Map as MapLibreMap, LngLatLike, MapOptions } from 'maplibre-gl';
-import type { Line, Route, Stop, Vehicle, VehiclePosition } from '@/types/api';
-import { linesApi, vehiclesApi, positionsApi } from '@/services/api';
+import type { Line, Route, Stop, Vehicle, VehiclePosition, SharingSession } from '@/types/api';
+import { linesApi, vehiclesApi, positionsApi, sharingApi } from '@/services/api';
 
 export const useMapStore = defineStore('map', () => {
   // State
@@ -18,6 +18,7 @@ export const useMapStore = defineStore('map', () => {
   const selectedRoute = ref<Route | null>(null);
   const vehicles = ref<Vehicle[]>([]);
   const vehiclePositions = ref<Map<string, VehiclePosition>>(new Map());
+  const activeSessions = ref<SharingSession[]>([]);
 
   // UI state
   const center = ref<LngLatLike>([-4.006, 5.348]); // Abidjan center
@@ -296,6 +297,57 @@ export const useMapStore = defineStore('map', () => {
     }
   }
 
+  async function loadActiveSessions(lineId: string) {
+    try {
+      const response = await sharingApi.getActiveByLine(lineId);
+      const data = response.data.data || response.data;
+      activeSessions.value = data;
+      
+      // Extract vehicles and positions from active sessions
+      const sessionVehicles: Vehicle[] = [];
+      const sessionPositions = new Map<string, VehiclePosition>();
+      
+      data.forEach((session: any) => {
+        if (session.vehicle) {
+          sessionVehicles.push({
+            ...session.vehicle,
+            line: { id: lineId, code: '', name: '', color: '#123C43' },
+          });
+          
+          // Use last position from session if available
+          if (session.positions && session.positions.length > 0) {
+            const lastPos = session.positions[0];
+            sessionPositions.set(session.vehicle.id, {
+              vehicleId: session.vehicle.id,
+              latitude: lastPos.latitude,
+              longitude: lastPos.longitude,
+              altitude: lastPos.altitude,
+              speed: lastPos.speed,
+              heading: lastPos.heading,
+              accuracy: lastPos.accuracy,
+              timestamp: lastPos.timestamp,
+            });
+          } else if (session.lastLatitude && session.lastLongitude) {
+            // Fallback to lastLatitude/lastLongitude from session
+            sessionPositions.set(session.vehicle.id, {
+              vehicleId: session.vehicle.id,
+              latitude: session.lastLatitude,
+              longitude: session.lastLongitude,
+              accuracy: session.lastAccuracy,
+              timestamp: session.lastPositionAt || new Date().toISOString(),
+            });
+          }
+        }
+      });
+      
+      vehicles.value = sessionVehicles;
+      vehiclePositions.value = sessionPositions;
+      updateVehiclesSource();
+    } catch (error) {
+      console.error('Failed to load active sessions:', error);
+    }
+  }
+
   function updateVehiclesSource() {
     if (!map.value) return;
 
@@ -451,6 +503,7 @@ export const useMapStore = defineStore('map', () => {
     selectedRoute,
     vehicles,
     vehiclePositions,
+    activeSessions,
     center,
     zoom,
     bearing,
@@ -467,6 +520,7 @@ export const useMapStore = defineStore('map', () => {
     loadLines,
     selectLine,
     loadVehicles,
+    loadActiveSessions,
     updateVehiclePosition,
     updateSessionPosition,
     loadStops,

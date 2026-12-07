@@ -60,8 +60,8 @@ async function selectLine(code: string) {
   selectedLineName.value = line.name;
   hasSelectedLine.value = true;
 
-  // Load vehicles for this line
-  mapStore.loadVehicles(line.id);
+  // Load active sessions for this line (only vehicles with active sharing)
+  mapStore.loadActiveSessions(line.id);
 
   // Join new line room for real-time position updates
   joinLine(line.id);
@@ -291,7 +291,7 @@ onUnmounted(() => {
             </span>
             <div class="flex flex-col">
               <h2 class="font-title text-title-md text-on-surface">{{ selectedLineName }}</h2>
-              <p class="font-body text-body-sm text-on-surface/80">{{ activeBuses.length }} bus{{ activeBuses.length > 1 ? 's' : '' }} localisé{{ activeBuses.length > 1 ? 's' : '' }}</p>
+              <p class="font-body text-body-sm text-on-surface/80">{{ activeBuses.length }} session{{ activeBuses.length > 1 ? 's' : '' }} active{{ activeBuses.length > 1 ? 's' : '' }}</p>
             </div>
           </div>
           <span class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full font-label" :class="isConnected ? 'bg-success text-on-success' : 'bg-background text-on-background'">
@@ -305,10 +305,10 @@ onUnmounted(() => {
 
         <!-- Bus List -->
         <div class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
-          <h3 class="font-title text-title-sm text-primary uppercase">Bus sur la ligne</h3>
+          <h3 class="font-title text-title-sm text-primary uppercase">Sessions actives</h3>
           <div v-if="activeBuses.length === 0" class="text-center py-gutter-lg">
-            <span class="material-symbols-outlined text-[32px] text-on-surface/30" aria-hidden="true">directions_bus</span>
-            <p class="font-body text-body-sm text-on-surface/70 mt-gutter-sm">Aucun bus localisé sur cette ligne pour l'instant</p>
+            <span class="material-symbols-outlined text-[32px] text-on-surface/30" aria-hidden="true">sensors_off</span>
+            <p class="font-body text-body-sm text-on-surface/70 mt-gutter-sm">Aucune session active sur cette ligne pour l'instant</p>
           </div>
           <div v-else class="flex flex-col gap-gutter-sm">
             <div v-for="bus in activeBuses" :key="bus.id" class="bg-background rounded-md p-gutter-sm flex items-center justify-between gap-gutter-sm cursor-pointer hover:bg-background transition-colors duration-state-change ease-state-change" @click="centerOnBus(bus.id)">

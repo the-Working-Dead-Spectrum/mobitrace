@@ -342,7 +342,14 @@ export class SharingService {
         lineId,
         status: { in: [SharingStatus.ACTIVE, SharingStatus.SUSPECTED_END] },
       },
-      include: { vehicle: true, route: true },
+      include: {
+        vehicle: true,
+        route: true,
+        positions: {
+          orderBy: { timestamp: 'desc' },
+          take: 1,
+        },
+      },
       orderBy: { startedAt: 'desc' },
     });
   }
