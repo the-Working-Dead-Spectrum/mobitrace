@@ -7,7 +7,7 @@ import BottomNav from '@/components/layout/BottomNav.vue';
 const authStore = useAuthStore();
 const router = useRouter();
 
-const userName = computed(() => authStore.userName);
+const userName = computed(() => authStore.userName || 'Utilisateur');
 const isContributor = computed(() => authStore.isContributor);
 
 function logout() {
@@ -21,128 +21,48 @@ function goToSettings() {
 </script>
 
 <template>
-  <div class="profile-view">
-    <header class="profile-header">
-      <h1>Profil</h1>
-    </header>
-    
-    <div class="profile-content">
-      <div class="card profile-card">
-        <div class="card-body">
-          <div class="avatar">
-            {{ userName.charAt(0).toUpperCase() }}
-          </div>
-          <h2 class="font-semibold">{{ userName }}</h2>
-          <p v-if="isContributor" class="text-sm text-muted">Contributeur actif</p>
-          <p v-else class="text-sm text-muted">Utilisateur</p>
+  <div class="min-h-screen w-full max-w-[390px] mx-auto bg-background flex flex-col">
+    <!-- Header -->
+    <header class="bg-primary text-on-primary px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <div class="flex flex-col">
+          <h1 class="font-headline text-headline-md text-on-primary leading-tight">Compte</h1>
+          <span class="font-label text-label-sm text-on-primary/80">Votre profil MobiTrace</span>
         </div>
       </div>
-      
-      <div class="menu-list">
-        <button class="menu-item" @click="goToSettings">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-          <span>Paramètres</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="chevron">
-            <polyline points="9 18 15 12 9 6"></polyline>
-          </svg>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col gap-gutter-lg px-page-margin py-gutter-lg overflow-y-auto">
+      <!-- Profile Card -->
+      <section class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col items-center gap-gutter-md">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary text-on-secondary font-mono text-mono-xl tabular-nums">
+          {{ userName.charAt(0).toUpperCase() }}
+        </div>
+        <h2 class="font-title text-title-md text-on-surface">{{ userName }}</h2>
+        <p v-if="isContributor" class="font-body text-body-sm text-on-surface/80">Contributeur actif</p>
+        <p v-else class="font-body text-body-sm text-on-surface/80">Utilisateur</p>
+      </section>
+
+      <!-- Menu -->
+      <section class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
+        <button type="button" @click="goToSettings" class="w-full flex items-center justify-between px-gutter-md py-gutter-md rounded-md bg-background text-on-surface border border-outline/20 hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
+          <span class="font-body text-body-md text-on-surface">Paramètres</span>
+          <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">chevron_right</span>
         </button>
-        
-        <button class="menu-item" @click="router.push('/about')">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg>
-          <span>À propos</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="chevron">
-            <polyline points="9 18 15 12 9 6"></polyline>
-          </svg>
+        <button type="button" class="w-full flex items-center justify-between px-gutter-md py-gutter-md rounded-md bg-background text-on-surface border border-outline/20 hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
+          <span class="font-body text-body-md text-on-surface">À propos</span>
+          <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">chevron_right</span>
         </button>
-      </div>
-      
-      <button class="btn btn-danger btn-block" @click="logout">
-        Se déconnecter
-      </button>
-    </div>
-    
+        <div class="pt-gutter-xs border-t border-outline/10"></div>
+        <button type="button" @click="logout" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-md rounded-md bg-danger text-on-danger font-label hover:opacity-90 active:scale-[0.99] transition-all duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+          <span class="font-label text-label-lg">Se déconnecter</span>
+        </button>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
     <BottomNav />
   </div>
 </template>
-
-<style scoped>
-.profile-view {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  padding-bottom: var(--bottom-nav-height);
-}
-
-.profile-header {
-  padding: var(--spacing-md) var(--spacing-lg);
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.profile-header h1 {
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
-.profile-content {
-  flex: 1;
-  padding: var(--spacing-md);
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-md);
-}
-
-.profile-card {
-  text-align: center;
-}
-
-.avatar {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: var(--color-primary);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.5rem;
-  font-weight: 600;
-  margin: 0 auto var(--spacing-md);
-}
-
-.menu-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-}
-
-.menu-item {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-  padding: var(--spacing-md);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background var(--transition-fast);
-  text-align: left;
-  width: 100%;
-}
-
-.menu-item:active {
-  background: var(--color-surface-hover);
-}
-
-.menu-item .chevron {
-  margin-left: auto;
-  color: var(--color-text-muted);
-}
-</style>

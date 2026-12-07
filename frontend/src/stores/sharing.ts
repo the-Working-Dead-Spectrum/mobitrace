@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { SharingSession, SharedPosition, SharePositionDto, CreateSharingSessionDto, StopSharingDto } from '@/types/api';
-import { api } from '@/services/api';
+import { sharingApi } from '@/services/api';
 import { useSocket } from '@/composables/useSocket';
 
 export const useSharingStore = defineStore('sharing', () => {
@@ -20,7 +20,7 @@ export const useSharingStore = defineStore('sharing', () => {
   } | null>(null);
 
   // Socket connection
-  const { socket, connect, disconnect, on, off, emit } = useSocket();
+  const { socket, connect, disconnect, on, off } = useSocket();
 
   // Computed
   const sessionStatus = computed(() => currentSession.value?.status || 'IDLE');
@@ -41,21 +41,22 @@ export const useSharingStore = defineStore('sharing', () => {
   async function startSession(data: CreateSharingSessionDto) {
     isLoading.value = true;
     error.value = null;
-    
+
     try {
-      const response = await api.post('/sharing/sessions', data);
-      currentSession.value = response.data.data || response.data;
+      const response = await sharingApi.startSession(data);
+      const dataResp = response.data.data || response.data;
+      currentSession.value = dataResp;
       sessionToken.value = currentSession.value.sessionToken;
       positions.value = [];
       stats.value = null;
-      
+
       // Store token for session restore
       localStorage.setItem('sharing_session_token', sessionToken.value!);
-      
+
       // Connect to WebSocket for real-time updates
       await connect(sessionToken.value!);
       setupSocketListeners();
-      
+
       return currentSession.value;
     } catch (err: any) {
       error.value = err.response?.data?.message || 'Erreur lors du démarrage de la session';
@@ -67,13 +68,14 @@ export const useSharingStore = defineStore('sharing', () => {
 
   async function giveConsent() {
     if (!currentSession.value) return;
-    
+
     isLoading.value = true;
     try {
-      const response = await api.post(`/sharing/sessions/${currentSession.value.id}/consent`);
-      currentSession.value = response.data.data || response.data;
+      const response = await sharingApi.giveConsent(currentSession.value.id);
+      const dataResp = response.data.data || response.data;
+      currentSession.value = dataResp;
       isSharing.value = true;
-      
+
       // Start watching position
       startPositionWatch();
     } catch (err: any) {
@@ -88,9 +90,9 @@ export const useSharingStore = defineStore('sharing', () => {
     if (!currentSession.value || !canSharePosition.value) {
       throw new Error('Session non active');
     }
-    
+
     try {
-      const response = await api.post(`/sharing/sessions/${currentSession.value.id}/position`, data);
+      const response = await sharingApi.sharePosition(currentSession.value.id, data);
       const position = response.data.data || response.data;
       positions.value.push(position);
       return position;
@@ -102,10 +104,10 @@ export const useSharingStore = defineStore('sharing', () => {
 
   async function stopSession(data: StopSharingDto = {}) {
     if (!currentSession.value) return;
-    
+
     isLoading.value = true;
     try {
-      await api.post(`/sharing/sessions/${currentSession.value.id}/stop`, data);
+      await sharingApi.stopSession(currentSession.value.id, data);
       currentSession.value = { ...currentSession.value, status: 'STOPPED', endedAt: new Date().toISOString() };
       isSharing.value = false;
       stopPositionWatch();
@@ -121,24 +123,22 @@ export const useSharingStore = defineStore('sharing', () => {
   async function loadSession(token: string) {
     isLoading.value = true;
     try {
-      const response = await api.get(`/sharing/sessions/token/${token}`);
-      currentSession.value = response.data.data || response.data;
+      const response = await sharingApi.getByToken(token);
+      const dataResp = response.data.data || response.data;
+      currentSession.value = dataResp;
       sessionToken.value = token;
-      
+
       // Load positions
-      const positionsResponse = await api.get(`/sharing/sessions/${currentSession.value.id}/positions`);
-      positions.value = positionsResponse.data.data || positionsResponse.data;
-      
-      // Load stats
-      const statsResponse = await api.get(`/sharing/sessions/${currentSession.value.id}/stats`);
-      stats.value = statsResponse.data.data || statsResponse.data;
-      
+      const positionsResponse = await sharingApi.getStats(currentSession.value.id);
+      const statsData = positionsResponse.data.data || positionsResponse.data;
+      stats.value = statsData;
+
       // Connect socket if session is active
       if (isActive.value || isPending.value || isSuspectedEnd.value) {
         await connect(token);
         setupSocketListeners();
       }
-      
+
       return currentSession.value;
     } catch (err: any) {
       error.value = err.response?.data?.message || 'Session introuvable';
@@ -154,7 +154,6 @@ export const useSharingStore = defineStore('sharing', () => {
       try {
         await loadSession(token);
       } catch {
-        // Session expired or invalid, clear storage
         localStorage.removeItem('sharing_session_token');
       }
     }
@@ -163,19 +162,14 @@ export const useSharingStore = defineStore('sharing', () => {
   function setupSocketListeners() {
     if (!socket.value) return;
 
-    on('bus.position.updated', (data) => {
-      // Update vehicle positions on map
-      // This is handled by map store
-    });
-
-    on('sharing.trip.suspected_end', (data) => {
+    on('sharing.trip.suspected_end', (data: any) => {
       if (currentSession.value && data.sessionId === currentSession.value.id) {
         currentSession.value.status = 'SUSPECTED_END';
         currentSession.value.suspectedEndAt = new Date().toISOString();
       }
     });
 
-    on('sharing.trip.terminus_reached', (data) => {
+    on('sharing.trip.terminus_reached', (data: any) => {
       if (currentSession.value && data.sessionId === currentSession.value.id) {
         currentSession.value.status = 'TERMINUS_REACHED';
         currentSession.value.terminusReachedAt = new Date().toISOString();
@@ -185,7 +179,7 @@ export const useSharingStore = defineStore('sharing', () => {
       }
     });
 
-    on('sharing.session.stopped', (data) => {
+    on('sharing.session.stopped', (data: any) => {
       if (currentSession.value && data.sessionId === currentSession.value.id) {
         currentSession.value.status = 'STOPPED';
         currentSession.value.endedAt = new Date().toISOString();
@@ -195,14 +189,13 @@ export const useSharingStore = defineStore('sharing', () => {
       }
     });
 
-    on('bus.position.expired', (data) => {
+    on('bus.position.expired', (data: any) => {
       // Handle position expiry
     });
   }
 
   // Position watching
   let positionWatchId: number | null = null;
-  const POSITION_INTERVAL = 5000; // 5 seconds
 
   function startPositionWatch() {
     if (!navigator.geolocation) {
@@ -210,14 +203,12 @@ export const useSharingStore = defineStore('sharing', () => {
       return;
     }
 
-    // Get initial position
     navigator.geolocation.getCurrentPosition(
       (position) => sendPosition(position),
       (err) => handlePositionError(err),
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
 
-    // Watch for position changes
     positionWatchId = navigator.geolocation.watchPosition(
       (position) => sendPosition(position),
       (err) => handlePositionError(err),
@@ -234,12 +225,12 @@ export const useSharingStore = defineStore('sharing', () => {
 
   async function sendPosition(position: GeolocationPosition) {
     if (!currentSession.value || !canSharePosition.value) return;
-    
+
     const data: SharePositionDto = {
       latitude: position.coords.latitude,
       longitude: position.coords.longitude,
       altitude: position.coords.altitude ?? undefined,
-      speed: position.coords.speed ? position.coords.speed * 3.6 : undefined, // m/s to km/h
+      speed: position.coords.speed ? position.coords.speed * 3.6 : undefined,
       heading: position.coords.heading ?? undefined,
       accuracy: position.coords.accuracy,
       timestamp: new Date(position.timestamp).toISOString(),
@@ -264,7 +255,6 @@ export const useSharingStore = defineStore('sharing', () => {
   function cleanup() {
     stopPositionWatch();
     disconnect();
-    off('bus.position.updated');
     off('sharing.trip.suspected_end');
     off('sharing.trip.terminus_reached');
     off('sharing.session.stopped');

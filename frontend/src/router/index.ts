@@ -34,6 +34,19 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Session de partage - MobiTrace', requiresAuth: false },
   },
   {
+    path: '/track/:token',
+    name: 'track-session',
+    component: () => import('@/views/TrackSessionView.vue'),
+    props: true,
+    meta: { title: 'Suivi en direct - MobiTrace', requiresAuth: false },
+  },
+  {
+    path: '/line-tracking',
+    name: 'line-tracking',
+    component: () => import('@/views/LineTrackingView.vue'),
+    meta: { title: 'Position des bus - MobiTrace', requiresAuth: false },
+  },
+  {
     path: '/profile',
     name: 'profile',
     component: () => import('@/views/ProfileView.vue'),

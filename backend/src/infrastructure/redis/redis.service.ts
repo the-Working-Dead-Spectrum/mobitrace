@@ -20,8 +20,12 @@ export class RedisService extends Redis implements OnModuleInit, OnModuleDestroy
   }
 
   async onModuleInit() {
-    await this.connect();
-    console.log('🔴 Redis connected');
+    try {
+      await this.connect();
+      console.log('🔴 Redis connected');
+    } catch {
+      console.log('🔴 Redis unavailable (continuing without cache)');
+    }
   }
 
   async onModuleDestroy() {

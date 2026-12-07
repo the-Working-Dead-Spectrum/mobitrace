@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { useMapStore } from '@/stores/map';
 import { useRouter } from 'vue-router';
 import BottomNav from '@/components/layout/BottomNav.vue';
 
 const router = useRouter();
+const mapStore = useMapStore();
 
 const settings = ref({
-  showVehicles: true,
-  showStops: false,
-  followUser: false,
+  showVehicles: mapStore.showVehicles,
+  showStops: mapStore.showStops,
+  followUser: mapStore.followUser,
   highAccuracy: true,
   sharePosition: true,
 });
@@ -19,143 +21,82 @@ function goBack() {
 </script>
 
 <template>
-  <div class="settings-view">
-    <header class="settings-header">
-      <button class="btn btn-ghost" @click="goBack">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M19 12H5M12 19l-7-7 7-7"></path>
-        </svg>
+  <div class="min-h-screen w-full max-w-[390px] mx-auto bg-background flex flex-col">
+    <!-- Header -->
+    <header class="bg-primary text-on-primary px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <button @click="goBack" aria-label="Retour" class="inline-flex items-center justify-center w-10 h-10 rounded bg-primary text-on-primary border border-on-primary/20 hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
       </button>
-      <h1>Paramètres</h1>
+      <h1 class="font-headline text-headline-md text-on-primary leading-tight">Paramètres</h1>
     </header>
-    
-    <div class="settings-content">
-      <div class="settings-section">
-        <h3 class="section-title">Carte</h3>
-        <div class="setting-item">
-          <span>Afficher les bus</span>
-          <input type="checkbox" v-model="settings.showVehicles" class="toggle" />
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col gap-gutter-lg px-page-margin py-gutter-lg overflow-y-auto">
+      <!-- Map Settings -->
+      <section class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <h2 class="font-title text-title-md text-primary uppercase">Carte</h2>
+        <div class="flex flex-col gap-gutter-sm">
+          <label class="flex items-center justify-between px-gutter-md py-gutter-sm rounded-md bg-background cursor-pointer hover:bg-surface transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-body text-body-sm text-on-surface">Afficher les bus</span>
+            </div>
+            <input type="checkbox" v-model="settings.showVehicles" class="w-5 h-5 rounded-sm border-outline/40 text-secondary focus:ring-secondary">
+          </label>
+          <label class="flex items-center justify-between px-gutter-md py-gutter-sm rounded-md bg-background cursor-pointer hover:bg-surface transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-body text-body-sm text-on-surface">Afficher les arrêts</span>
+            </div>
+            <input type="checkbox" v-model="settings.showStops" class="w-5 h-5 rounded-sm border-outline/40 text-secondary focus:ring-secondary">
+          </label>
+          <label class="flex items-center justify-between px-gutter-md py-gutter-sm rounded-md bg-background cursor-pointer hover:bg-surface transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-body text-body-sm text-on-surface">Centrer sur ma position</span>
+            </div>
+            <input type="checkbox" v-model="settings.followUser" class="w-5 h-5 rounded-sm border-outline/40 text-secondary focus:ring-secondary">
+          </label>
         </div>
-        <div class="setting-item">
-          <span>Afficher les arrêts</span>
-          <input type="checkbox" v-model="settings.showStops" class="toggle" />
+      </section>
+
+      <!-- Geolocation Settings -->
+      <section class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <h2 class="font-title text-title-md text-primary uppercase">Géolocalisation</h2>
+        <div class="flex flex-col gap-gutter-sm">
+          <label class="flex items-center justify-between px-gutter-md py-gutter-sm rounded-md bg-background cursor-pointer hover:bg-surface transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-body text-body-sm text-on-surface">Haute précision</span>
+            </div>
+            <input type="checkbox" v-model="settings.highAccuracy" class="w-5 h-5 rounded-sm border-outline/40 text-secondary focus:ring-secondary">
+          </label>
+          <label class="flex items-center justify-between px-gutter-md py-gutter-sm rounded-md bg-background cursor-pointer hover:bg-surface transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-body text-body-sm text-on-surface">Partager ma position anonymement</span>
+            </div>
+            <input type="checkbox" v-model="settings.sharePosition" class="w-5 h-5 rounded-sm border-outline/40 text-secondary focus:ring-secondary">
+          </label>
         </div>
-        <div class="setting-item">
-          <span>Centrer sur ma position</span>
-          <input type="checkbox" v-model="settings.followUser" class="toggle" />
+      </section>
+
+      <!-- About Section -->
+      <section class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <h2 class="font-title text-title-md text-primary uppercase">À propos</h2>
+        <div class="flex items-center justify-between px-gutter-md py-gutter-sm rounded-md bg-background cursor-pointer hover:bg-surface transition-colors duration-state-change ease-state-change">
+          <div class="flex flex-col gap-0.5">
+            <span class="font-body text-body-sm text-on-surface">Version</span>
+            <span class="font-mono text-mono-sm text-primary tabular-nums">1.0.0 (MVP)</span>
+          </div>
+          <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">chevron_right</span>
         </div>
-      </div>
-      
-      <div class="settings-section">
-        <h3 class="section-title">Géolocalisation</h3>
-        <div class="setting-item">
-          <span>Haute précision</span>
-          <input type="checkbox" v-model="settings.highAccuracy" class="toggle" />
+        <div class="flex items-center justify-between px-gutter-md py-gutter-sm rounded-md bg-background cursor-pointer hover:bg-surface transition-colors duration-state-change ease-state-change">
+          <div class="flex flex-col gap-0.5">
+            <span class="font-body text-body-sm text-on-surface">Backend</span>
+            <span class="font-mono text-mono-sm text-primary tabular-nums">NestJS + PostgreSQL</span>
+          </div>
+          <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">chevron_right</span>
         </div>
-        <div class="setting-item">
-          <span>Partager ma position anonymement</span>
-          <input type="checkbox" v-model="settings.sharePosition" class="toggle" />
-        </div>
-      </div>
-      
-      <div class="settings-section">
-        <h3 class="section-title">À propos</h3>
-        <div class="setting-item info">
-          <span>Version</span>
-          <span class="text-muted">1.0.0 (MVP)</span>
-        </div>
-        <div class="setting-item info">
-          <span>Backend</span>
-          <span class="text-muted">NestJS + PostgreSQL</span>
-        </div>
-      </div>
-    </div>
-    
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
     <BottomNav />
   </div>
 </template>
-
-<style scoped>
-.settings-view {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  padding-bottom: var(--bottom-nav-height);
-}
-
-.settings-header {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-  padding: var(--spacing-md);
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.settings-header h1 {
-  font-size: 1.125rem;
-  font-weight: 600;
-}
-
-.settings-content {
-  flex: 1;
-  padding: var(--spacing-md);
-}
-
-.settings-section {
-  margin-bottom: var(--spacing-lg);
-}
-
-.section-title {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--color-text-muted);
-  text-transform: uppercase;
-  margin-bottom: var(--spacing-sm);
-}
-
-.setting-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--spacing-md);
-  background: var(--color-surface);
-  border-radius: var(--radius-md);
-  margin-bottom: var(--spacing-xs);
-}
-
-.setting-item.info {
-  cursor: default;
-}
-
-.toggle {
-  width: 44px;
-  height: 24px;
-  appearance: none;
-  background: var(--color-border);
-  border-radius: var(--radius-full);
-  position: relative;
-  cursor: pointer;
-  transition: background var(--transition-fast);
-}
-
-.toggle:checked {
-  background: var(--color-primary);
-}
-
-.toggle::before {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 20px;
-  height: 20px;
-  background: white;
-  border-radius: 50%;
-  transition: transform var(--transition-fast);
-}
-
-.toggle:checked::before {
-  transform: translateX(20px);
-}
-</style>

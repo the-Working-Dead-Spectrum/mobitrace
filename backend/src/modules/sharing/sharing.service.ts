@@ -47,7 +47,7 @@ export class SharingService {
       },
     });
 
-    // Cache in Redis
+    // Cache in Redis (optional)
     const sessionData: SharingSessionData = {
       sessionId: session.id,
       sessionToken: session.sessionToken,
@@ -60,7 +60,11 @@ export class SharingService {
       contributorName: session.contributorName,
       totalPositions: 0,
     };
-    await this.redis.setSharingSession(session.id, sessionData);
+    try {
+      await this.redis.setSharingSession(session.id, sessionData);
+    } catch {
+      // Redis unavailable, continue without cache
+    }
 
     return session;
   }
@@ -153,41 +157,53 @@ export class SharingService {
     });
 
     // Update Redis cache
-    const cached = await this.redis.getSharingSession(sessionId);
-    if (cached) {
-      cached.lastLatitude = data.latitude;
-      cached.lastLongitude = data.longitude;
-      cached.lastAccuracy = data.accuracy;
-      cached.lastPositionAt = data.timestamp;
-      cached.totalPositions += 1;
-      await this.redis.setSharingSession(sessionId, cached);
+    try {
+      const cached = await this.redis.getSharingSession(sessionId);
+      if (cached) {
+        cached.lastLatitude = data.latitude;
+        cached.lastLongitude = data.longitude;
+        cached.lastAccuracy = data.accuracy;
+        cached.lastPositionAt = data.timestamp;
+        cached.totalPositions += 1;
+        await this.redis.setSharingSession(sessionId, cached);
+      }
+    } catch {
+      // Redis unavailable, continue without cache
     }
 
     // Queue for trip monitoring
-    await this.queue.addTripMonitoringJob({
-      sessionId,
-      position: {
+    try {
+      await this.queue.addTripMonitoringJob({
+        sessionId,
+        position: {
+          latitude: data.latitude,
+          longitude: data.longitude,
+          speed: data.speed,
+          heading: data.heading,
+          accuracy: data.accuracy,
+          timestamp: data.timestamp,
+        },
+      });
+    } catch {
+      // Queue unavailable, continue without job
+    }
+
+    // Queue for position broadcasting
+    try {
+      await this.queue.addPositionJob({
+        sessionId,
+        vehicleId: session.vehicleId,
+        lineId: session.lineId,
         latitude: data.latitude,
         longitude: data.longitude,
         speed: data.speed,
         heading: data.heading,
         accuracy: data.accuracy,
         timestamp: data.timestamp,
-      },
-    });
-
-    // Queue for position broadcasting
-    await this.queue.addPositionJob({
-      sessionId,
-      vehicleId: session.vehicleId,
-      lineId: session.lineId,
-      latitude: data.latitude,
-      longitude: data.longitude,
-      speed: data.speed,
-      heading: data.heading,
-      accuracy: data.accuracy,
-      timestamp: data.timestamp,
-    });
+      });
+    } catch {
+      // Queue unavailable, continue without job
+    }
 
     return position;
   }
@@ -203,15 +219,23 @@ export class SharingService {
     });
 
     // Remove from Redis
-    await this.redis.deleteSharingSession(sessionId);
+    try {
+      await this.redis.deleteSharingSession(sessionId);
+    } catch {
+      // Redis unavailable
+    }
 
     // Queue notification
-    await this.queue.addNotificationJob({
-      type: 'session_stopped',
-      sessionId,
-      sessionToken: session.sessionToken,
-      data: { reason: data.reason },
-    });
+    try {
+      await this.queue.addNotificationJob({
+        type: 'session_stopped',
+        sessionId,
+        sessionToken: session.sessionToken,
+        data: { reason: data.reason },
+      });
+    } catch {
+      // Queue unavailable
+    }
 
     return session;
   }
@@ -223,10 +247,14 @@ export class SharingService {
       data: { status },
     });
 
-    const cached = await this.redis.getSharingSession(sessionId);
-    if (cached) {
-      cached.status = status;
-      await this.redis.setSharingSession(sessionId, cached);
+    try {
+      const cached = await this.redis.getSharingSession(sessionId);
+      if (cached) {
+        cached.status = status;
+        await this.redis.setSharingSession(sessionId, cached);
+      }
+    } catch {
+      // Redis unavailable
     }
 
     return session;
@@ -243,13 +271,21 @@ export class SharingService {
       },
     });
 
-    await this.redis.deleteSharingSession(sessionId);
+    try {
+      await this.redis.deleteSharingSession(sessionId);
+    } catch {
+      // Redis unavailable
+    }
 
-    await this.queue.addNotificationJob({
-      type: 'terminus_reached',
-      sessionId,
-      sessionToken: session.sessionToken,
-    });
+    try {
+      await this.queue.addNotificationJob({
+        type: 'terminus_reached',
+        sessionId,
+        sessionToken: session.sessionToken,
+      });
+    } catch {
+      // Queue unavailable
+    }
 
     return session;
   }
@@ -264,7 +300,27 @@ export class SharingService {
       },
     });
 
-    const cached = await this.redis.getSharingSession(sessionId);
+    try {
+      const cached = await this.redis.getSharingSession(sessionId);
+      if (cached) {
+        cached.status = SharingStatus.SUSPECTED_END;
+        await this.redis.setSharingSession(sessionId, cached);
+      }
+    } catch {
+      // Redis unavailable
+    }
+
+    try {
+      await this.queue.addNotificationJob({
+        type: 'trip_end_suspected',
+        sessionId,
+        sessionToken: session.sessionToken,
+      });
+    } catch {
+      // Queue unavailable
+    }
+
+    return session;
     if (cached) {
       cached.status = SharingStatus.SUSPECTED_END;
       await this.redis.setSharingSession(sessionId, cached);

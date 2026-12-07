@@ -50,6 +50,19 @@ async function stopSharing() {
 function goBack() {
   router.push('/');
 }
+
+function getTrackingLink() {
+  return `${window.location.origin}/track/${token.value}`;
+}
+
+async function copyTrackingLink() {
+  const link = getTrackingLink();
+  try {
+    await navigator.clipboard.writeText(link);
+  } catch {
+    // Fallback
+  }
+}
 </script>
 
 <template>
@@ -118,14 +131,6 @@ function goBack() {
             </div>
           </div>
 
-          <div class="bg-background rounded px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm border border-outline/10">
-            <div class="flex items-center gap-gutter-sm">
-              <span class="material-symbols-outlined text-primary text-[18px]" aria-hidden="true">directions_bus</span>
-              <span class="font-body text-body-sm text-on-surface">Numéro du véhicule</span>
-            </div>
-            <span class="font-mono text-mono-md text-primary tabular-nums">n° {{ sharingStore.currentSession?.vehicle?.plateNumber || '4182' }}</span>
-          </div>
-
           <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-outline/10">
             <div class="flex items-center gap-gutter-xs">
               <span class="material-symbols-outlined text-secondary text-[18px]" aria-hidden="true">location_on</span>
@@ -147,9 +152,15 @@ function goBack() {
         </div>
 
         <!-- Secondary Action -->
-        <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-lg py-gutter-md rounded-md bg-surface text-primary border border-outline/25 font-label hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+        <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-lg py-gutter-md rounded-md bg-surface text-primary border border-outline/25 font-label hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 transition-colors duration-state-change ease-state-change">
           <span class="material-symbols-outlined text-[20px]" aria-hidden="true">report_problem</span>
           <span class="font-label text-label-lg">Signaler un incident sur la ligne {{ sharingStore.currentSession?.line?.code || '19' }}</span>
+        </button>
+
+        <!-- Share Tracking Link -->
+        <button type="button" @click="copyTrackingLink" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-lg py-gutter-md rounded-md bg-primary text-on-primary font-label shadow-sm hover:opacity-90 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 transition-all duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">link</span>
+          <span class="font-label text-label-lg">Partager le lien de suivi</span>
         </button>
 
         <!-- Transparency Notice -->

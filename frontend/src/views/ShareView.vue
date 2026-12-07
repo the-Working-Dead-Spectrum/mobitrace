@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMapStore } from '@/stores/map';
 import { useSharingStore } from '@/stores/sharing';
@@ -9,74 +9,82 @@ const router = useRouter();
 const mapStore = useMapStore();
 const sharingStore = useSharingStore();
 
-const selectedLine = ref('L19');
-const selectedDirection = ref(0);
-const vehicleNumber = ref('4182');
-const unknownVehicle = ref(false);
-const consentGiven = ref(true);
-
-const lineData: Record<string, { name: string; dirs: string[] }> = {
-  'L19': { name: 'Cocody ↔ Plateau', dirs: ['Vers Plateau · Gare Sud', 'Vers Cocody · Angré'] },
-  'L44': { name: 'Yopougon ↔ Adjamé', dirs: ['Vers Adjamé · Liberté', 'Vers Yopougon · Siporex'] },
-  'L27': { name: 'Abobo ↔ Plateau', dirs: ['Vers Plateau · Cité Adm.', 'Vers Abobo · Mairie'] },
-  'L81': { name: 'Marcory ↔ Plateau', dirs: ['Vers Plateau · Gare Sud', 'Vers Marcory · Zone 4'] },
-};
-
-const lines = ref([
-  { code: 'L19', name: 'Ligne 19 · Cocody ↔ Plateau' },
-  { code: 'L44', name: 'Ligne 44 · Yopougon ↔ Adjamé' },
-  { code: 'L27', name: 'Ligne 27 · Abobo ↔ Plateau' },
-  { code: 'L81', name: 'Ligne 81 · Marcory ↔ Plateau' },
-]);
-
-const filteredLines = ref(lines.value);
-
-const selectedLineName = computed(() => lineData[selectedLine.value]?.name || '');
-const direction0 = computed(() => lineData[selectedLine.value]?.dirs[0] || '');
-const direction1 = computed(() => lineData[selectedLine.value]?.dirs[1] || '');
+const selectedLine = ref<string | null>(null);
+const selectedDirection = ref<'aller' | 'retour'>('aller');
+const consentGiven = ref(false);
 
 const searchQuery = ref('');
 
-function filterLines() {
+const selectedLineData = computed(() => {
+  if (!selectedLine.value) return null;
+  const line = mapStore.lines.find((l) => l.id === selectedLine.value);
+  if (!line) return null;
+
+  const allerRoute = line.routes?.find((r) => r.direction === 'aller');
+  const retourRoute = line.routes?.find((r) => r.direction === 'retour');
+
+  const getStartEnd = (route: any) => {
+    const stops = route?.stops || [];
+    const start = stops[0]?.name || 'Départ';
+    const terminus = stops.find((s: any) => s.isTerminus) || stops[stops.length - 1];
+    const end = terminus?.name || 'Arrivée';
+    return { start, end };
+  };
+
+  const aller = getStartEnd(allerRoute);
+  const retour = getStartEnd(retourRoute);
+
+  return {
+    code: line.code,
+    name: line.name,
+    dirs: [
+      `${aller.start} → ${aller.end}`,
+      `${retour.start} → ${retour.end}`,
+    ],
+    allerStart: aller.start,
+    allerEnd: aller.end,
+    retourStart: retour.start,
+    retourEnd: retour.end,
+  };
+});
+
+const filteredLines = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
-  if (q.length === 0) {
-    filteredLines.value = lines.value;
-  } else {
-    filteredLines.value = lines.value.filter(l => l.name.toLowerCase().includes(q));
-  }
+  if (q.length > 0) console.log(`🔍 Recherche ligne : "${q}"`);
+  if (q.length === 0) return mapStore.lines;
+  return mapStore.lines.filter(
+    (l) => l.code.toLowerCase().includes(q) || l.name.toLowerCase().includes(q),
+  );
+});
+
+const selectedLineName = computed(() => selectedLineData.value?.name || '');
+const selectedLineCode = computed(() => selectedLineData.value?.code || '');
+const direction0 = computed(() => selectedLineData.value?.dirs[0] || '');
+const direction1 = computed(() => selectedLineData.value?.dirs[1] || '');
+
+function filterLines() {
+  // filteredLines is computed, searchQuery drives it
 }
 
 function selectLine(code: string) {
-  selectedLine.value = code;
+  const line = mapStore.lines.find((l) => l.code === code);
+  selectedLine.value = line?.id || null;
+  console.log(`🚌 Ligne sélectionnée : ${code} → ${line?.name}`);
 }
 
 function selectDirection(idx: number) {
-  selectedDirection.value = idx;
+  selectedDirection.value = idx === 0 ? 'aller' : 'retour';
 }
 
-function toggleUnknownVehicle() {
-  unknownVehicle.value = !unknownVehicle.value;
-  if (unknownVehicle.value) {
-    vehicleNumber.value = '';
-  } else {
-    vehicleNumber.value = '4182';
-  }
-}
-
-const canStart = computed(() => consentGiven.value);
+const canStart = computed(() => consentGiven.value && !!selectedLine.value);
 
 async function startSharing() {
-  if (!canStart.value) return;
+  if (!canStart.value || !selectedLine.value) return;
   try {
-    // Find the line ID from mapStore
-    const line = mapStore.lines.find(l => l.code === selectedLine.value.replace('L', ''));
-    const lineId = line?.id || mapStore.lines[0]?.id;
-    if (!lineId) return;
-
     const session = await sharingStore.startSession({
-      lineId,
+      lineId: selectedLine.value,
       vehicleId: undefined,
-      direction: selectedDirection.value === 0 ? 'aller' : 'retour',
+      direction: selectedDirection.value,
       contributorName: undefined,
     });
     router.push({ name: 'share-session', params: { token: session.sessionToken } });
@@ -88,6 +96,12 @@ async function startSharing() {
 function goBack() {
   router.back();
 }
+
+onMounted(() => {
+  if (mapStore.lines.length === 0) {
+    mapStore.loadLines();
+  }
+});
 </script>
 
 <template>
@@ -111,8 +125,8 @@ function goBack() {
       <section aria-labelledby="step-line-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
         <div class="flex items-center justify-between gap-gutter-sm">
           <h2 id="step-line-heading" class="font-title text-title-md text-primary">1. Ligne SOTRA</h2>
-          <span class="inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded bg-primary text-on-primary">
-            <span class="font-mono text-mono-sm tabular-nums">{{ selectedLine }}</span>
+          <span v-if="selectedLineData" class="inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded bg-primary text-on-primary">
+            <span class="font-mono text-mono-sm tabular-nums">{{ selectedLineCode }}</span>
             <span class="font-label text-label-sm">{{ selectedLineName }}</span>
           </span>
         </div>
@@ -122,62 +136,43 @@ function goBack() {
             <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">search</span>
             <input v-model="searchQuery" @input="filterLines" type="search" aria-label="Rechercher une ligne SOTRA" placeholder="Rechercher une ligne (ex. 19, Cocody…)" class="w-full bg-transparent border-0 p-0 font-body text-body-md text-on-surface placeholder:text-on-surface/60 focus:ring-0">
           </div>
-          <ul role="listbox" aria-label="Lignes disponibles" class="bg-surface text-on-surface rounded border border-outline/15 divide-y divide-outline/10 overflow-hidden">
-            <li v-for="line in filteredLines" :key="line.code" role="option" @click="selectLine(line.code)" class="px-gutter-md py-gutter-sm flex items-center justify-between cursor-pointer hover:bg-background" :class="{ 'bg-background': selectedLine === line.code }">
+          <ul v-if="searchQuery.trim().length > 0" role="listbox" aria-label="Lignes disponibles" class="bg-surface text-on-surface rounded border border-outline/15 divide-y divide-outline/10 overflow-hidden">
+            <li v-for="line in filteredLines" :key="line.id" role="option" @click="selectLine(line.code)" class="px-gutter-md py-gutter-sm flex items-center justify-between cursor-pointer hover:bg-background" :class="{ 'bg-background': selectedLine === line.id }">
               <span class="font-body text-body-sm text-on-surface">{{ line.name }}</span>
               <span class="font-mono text-mono-sm text-primary tabular-nums">{{ line.code }}</span>
             </li>
           </ul>
+          <div v-if="searchQuery.trim().length > 0 && filteredLines.length === 0" class="px-gutter-md py-gutter-sm text-center">
+            <span class="font-body text-body-sm text-on-surface/60">Aucune ligne trouvée</span>
+          </div>
+          <div v-if="!searchQuery.trim().length" class="px-gutter-md py-gutter-sm text-center text-on-surface/40">
+            Tapez un numéro de ligne (ex. 19) pour chercher
+          </div>
         </form>
       </section>
 
       <!-- Step 2: Direction Selection -->
-      <section aria-labelledby="step-dir-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
+      <section v-if="selectedLine" aria-labelledby="step-dir-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
         <div class="flex flex-col gap-0.5">
           <h2 id="step-dir-heading" class="font-title text-title-md text-primary">2. Direction du bus</h2>
           <p class="font-body text-body-sm text-on-surface/80">Évite de confondre deux bus circulant en sens opposé.</p>
         </div>
 
         <div class="grid grid-cols-1 gap-gutter-sm" role="radiogroup" aria-label="Sens de circulation">
-          <button type="button" @click="selectDirection(0)" class="w-full text-left px-gutter-md py-gutter-sm min-h-[48px] rounded flex items-center justify-between gap-gutter-sm transition-colors duration-state-change" :class="selectedDirection === 0 ? 'bg-primary text-on-primary border border-primary' : 'bg-background text-on-surface border border-outline/20 hover:border-secondary'">
+          <button type="button" @click="selectDirection(0)" class="w-full text-left px-gutter-md py-gutter-sm min-h-[48px] rounded flex items-center justify-between gap-gutter-sm transition-colors duration-state-change ease-state-change" :class="selectedDirection === 'aller' ? 'bg-primary text-on-primary border border-primary' : 'bg-background text-on-surface border border-outline/20 hover:border-secondary'">
             <span class="font-label text-label-lg">{{ direction0 }}</span>
-            <span class="material-symbols-outlined text-[20px]" :class="selectedDirection === 0 ? '' : 'text-on-surface/60'" aria-hidden="true">{{ selectedDirection === 0 ? 'radio_button_checked' : 'radio_button_unchecked' }}</span>
+            <span class="material-symbols-outlined text-[20px]" :class="selectedDirection === 'aller' ? '' : 'text-on-surface/60'" aria-hidden="true">{{ selectedDirection === 'aller' ? 'radio_button_checked' : 'radio_button_unchecked' }}</span>
           </button>
-          <button type="button" @click="selectDirection(1)" class="w-full text-left px-gutter-md py-gutter-sm min-h-[48px] rounded flex items-center justify-between gap-gutter-sm transition-colors duration-state-change" :class="selectedDirection === 1 ? 'bg-primary text-on-primary border border-primary' : 'bg-background text-on-surface border border-outline/20 hover:border-secondary'">
+          <button type="button" @click="selectDirection(1)" class="w-full text-left px-gutter-md py-gutter-sm min-h-[48px] rounded flex items-center justify-between gap-gutter-sm transition-colors duration-state-change ease-state-change" :class="selectedDirection === 'retour' ? 'bg-primary text-on-primary border border-primary' : 'bg-background text-on-surface border border-outline/20 hover:border-secondary'">
             <span class="font-label text-label-lg">{{ direction1 }}</span>
-            <span class="material-symbols-outlined text-[20px]" :class="selectedDirection === 1 ? '' : 'text-on-surface/60'" aria-hidden="true">{{ selectedDirection === 1 ? 'radio_button_checked' : 'radio_button_unchecked' }}</span>
+            <span class="material-symbols-outlined text-[20px]" :class="selectedDirection === 'retour' ? '' : 'text-on-surface/60'" aria-hidden="true">{{ selectedDirection === 'retour' ? 'radio_button_checked' : 'radio_button_unchecked' }}</span>
           </button>
         </div>
       </section>
 
-      <!-- Step 3: Vehicle Number -->
-      <section aria-labelledby="step-vehicle-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
-        <div class="flex flex-col gap-0.5">
-          <h2 id="step-vehicle-heading" class="font-title text-title-md text-primary">3. Numéro du véhicule</h2>
-          <p class="font-body text-body-sm text-on-surface/80">Distinct du numéro de ligne SOTRA.</p>
-        </div>
-
-        <div class="flex items-center rounded border border-outline/25 px-gutter-md min-h-[48px] gap-gutter-sm focus-within:border-secondary focus-within:ring-1 focus-within:ring-secondary" :class="unknownVehicle ? 'bg-background opacity-50' : 'bg-background'">
-          <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">directions_bus</span>
-          <input v-model="vehicleNumber" type="text" inputmode="numeric" maxlength="6" :disabled="unknownVehicle" aria-label="Numéro propre du véhicule" placeholder="Ex. 4182" class="w-full bg-transparent border-0 p-0 font-mono text-mono-md text-primary placeholder:text-on-surface/50 focus:ring-0 tabular-nums">
-        </div>
-
-        <label class="flex items-center gap-gutter-sm cursor-pointer select-none">
-          <input v-model="unknownVehicle" type="checkbox" @change="toggleUnknownVehicle" class="w-5 h-5 rounded-sm border-outline/40 text-primary focus:ring-secondary">
-          <span class="font-body text-body-sm text-on-surface">Numéro absent ou illisible (fiabilité réduite)</span>
-        </label>
-
-        <div v-if="unknownVehicle" class="bg-warning/20 border border-warning rounded px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
-          <span class="material-symbols-outlined text-on-warning text-[18px] mt-0.5 shrink-0" aria-hidden="true">info</span>
-          <p class="font-body text-body-sm text-on-warning text-pretty">
-            La position sera affichée avec le statut « À vérifier » sans fusion avec un véhicule identifié.
-          </p>
-        </div>
-      </section>
-
-      <!-- Step 4: Consent -->
-      <section aria-labelledby="step-consent-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
-        <h2 id="step-consent-heading" class="font-title text-title-md text-primary">4. Consentement au partage</h2>
+      <!-- Step 3: Consent (was 4) -->
+      <section v-if="selectedLine" aria-labelledby="step-consent-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
+        <h2 id="step-consent-heading" class="font-title text-title-md text-primary">3. Consentement au partage</h2>
         <p class="font-body text-body-sm text-on-surface/85 text-pretty">
           Votre position est partagée anonymement pendant le trajet pour aider les voyageurs à l'arrêt. Vous pouvez l'arrêter à tout moment.
         </p>

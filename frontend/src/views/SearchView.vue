@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMapStore } from '@/stores/map';
 import BottomNav from '@/components/layout/BottomNav.vue';
@@ -12,215 +12,117 @@ const selectedType = ref<'all' | 'line' | 'stop'>('all');
 
 const searchResults = computed(() => {
   if (!searchQuery.value.trim()) return [];
-  
   const query = searchQuery.value.toLowerCase();
+  console.log(`🔍 Recherche : "${query}" (type: ${selectedType.value})`);
   const results: any[] = [];
-  
-  // Search lines
+
   if (selectedType.value === 'all' || selectedType.value === 'line') {
-    mapStore.lines.forEach(line => {
+    mapStore.lines.forEach((line) => {
       if (line.code.toLowerCase().includes(query) || line.name.toLowerCase().includes(query)) {
         results.push({ type: 'line', ...line });
       }
     });
   }
-  
+
+  if (selectedType.value === 'all' || selectedType.value === 'stop') {
+    mapStore.lines.forEach((line) => {
+      line.routes?.forEach((route) => {
+        route.stops?.forEach((stop) => {
+          if (stop.name.toLowerCase().includes(query) || stop.code.toLowerCase().includes(query)) {
+            results.push({
+              type: 'stop',
+              ...stop,
+              lineId: line.id,
+              lineCode: line.code,
+              lineName: line.name,
+              routeId: route.id,
+              direction: route.direction,
+            });
+          }
+        });
+      });
+    });
+  }
+
   return results;
 });
 
 function selectResult(result: any) {
+  console.log(`🎯 Sélection : ${result.type} "${result.code}" (${result.name})`);
   if (result.type === 'line') {
     router.push({ name: 'line-detail', params: { lineId: result.id } });
+  } else if (result.type === 'stop') {
+    router.push({
+      name: 'line-detail',
+      params: { lineId: result.lineId },
+      query: { stop: result.code, stopName: result.name },
+    });
   }
 }
 
 function goBack() {
   router.back();
 }
+
+onMounted(() => {
+  if (mapStore.lines.length === 0) {
+    mapStore.loadLines();
+  }
+});
 </script>
 
 <template>
-  <div class="search-view">
-    <header class="search-header">
-      <button class="btn btn-ghost" @click="goBack">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M19 12H5M12 19l-7-7 7-7"></path>
-        </svg>
+  <div class="min-h-screen w-full max-w-[390px] mx-auto bg-background flex flex-col">
+    <!-- Header -->
+    <header class="bg-primary text-on-primary px-page-margin py-gutter-md flex items-center gap-gutter-sm">
+      <button @click="goBack" aria-label="Retour" class="inline-flex items-center justify-center w-10 h-10 rounded bg-primary text-on-primary border border-on-primary/20 hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
       </button>
-      <input
-        type="search"
-        v-model="searchQuery"
-        class="search-input"
-        placeholder="Rechercher une ligne, un arrêt..."
-        autofocus
-      />
+      <h1 class="font-headline text-headline-md text-on-primary leading-tight">Rechercher</h1>
     </header>
-    
-    <div class="search-content">
-      <div class="filter-tabs">
-        <button 
-          class="filter-tab"
-          :class="{ active: selectedType === 'all' }"
-          @click="selectedType = 'all'"
-        >
-          Tout
+
+    <main class="flex-1 flex flex-col gap-gutter-md px-page-margin pt-gutter-md pb-gutter-lg overflow-y-auto">
+      <!-- Search Bar -->
+      <form role="search" class="w-full flex items-center bg-surface text-on-surface rounded-md border border-outline/20 shadow-sm px-gutter-md min-h-[48px] gap-gutter-sm focus-within:border-secondary focus-within:ring-1 focus-within:ring-secondary" @submit.prevent>
+        <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">search</span>
+        <input v-model="searchQuery" type="search" aria-label="Rechercher une ligne ou un arrêt SOTRA" placeholder="Rechercher une ligne (ex. 19, Plateau…) ou un arrêt" class="w-full bg-transparent border-0 p-0 font-body text-body-md text-on-surface placeholder:text-on-surface/60 focus:ring-0" autofocus>
+        <button type="submit" aria-label="Lancer la recherche" class="inline-flex items-center justify-center w-9 h-9 rounded bg-background text-primary hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
         </button>
-        <button 
-          class="filter-tab"
-          :class="{ active: selectedType === 'line' }"
-          @click="selectedType = 'line'"
-        >
-          Lignes
-        </button>
-        <button 
-          class="filter-tab"
-          :class="{ active: selectedType === 'stop' }"
-          @click="selectedType = 'stop'"
-        >
-          Arrêts
+      </form>
+
+      <!-- Filter Tabs -->
+      <div class="flex items-center gap-gutter-sm" role="group" aria-label="Filtrer par type">
+        <button v-for="tab in [{ code: 'all', label: 'Tout' }, { code: 'line', label: 'Lignes' }, { code: 'stop', label: 'Arrêts' }]" :key="tab.code" type="button" @click="selectedType = tab.code as any" class="shrink-0 inline-flex items-center px-gutter-md min-h-[36px] rounded-full font-label text-label-sm transition-colors duration-state-change ease-state-change" :class="selectedType === tab.code ? 'bg-primary text-on-primary' : 'bg-surface text-on-surface border border-outline/20 hover:border-secondary'">
+          <span>{{ tab.label }}</span>
         </button>
       </div>
-      
-      <div class="results-list">
-        <div 
-          v-for="result in searchResults" 
-          :key="result.id"
-          class="result-item"
-          @click="selectResult(result)"
-        >
-          <div class="result-icon" :style="{ backgroundColor: result.color || '#FF6B35' }">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="white" stroke="none">
-              <rect x="2" y="8" width="20" height="12" rx="2"></rect>
-            </svg>
+
+      <!-- Results -->
+      <div class="flex flex-col gap-gutter-sm">
+        <div v-for="result in searchResults" :key="result.id" role="button" tabindex="0" @click="selectResult(result)" class="w-full bg-surface text-on-surface rounded-md border border-outline/15 p-gutter-md flex items-center gap-gutter-md hover:border-secondary transition-colors duration-state-change ease-state-change cursor-pointer">
+          <span v-if="result.type === 'line'" class="inline-flex items-center justify-center min-w-[40px] h-9 px-gutter-sm rounded bg-primary text-on-primary font-mono text-mono-md tabular-nums">{{ result.code }}</span>
+          <span v-else class="inline-flex items-center justify-center min-w-[40px] h-9 px-gutter-sm rounded bg-secondary text-on-secondary font-mono text-mono-md tabular-nums">{{ result.code }}</span>
+          <div class="flex-1 min-w-0">
+            <h3 class="font-title text-title-md text-on-surface">{{ result.name }}</h3>
+            <p v-if="result.type === 'line'" class="font-body text-body-sm text-on-surface/80 truncate">{{ result.description || 'Ligne SOTRA' }}</p>
+            <p v-else class="font-body text-body-sm text-on-surface/80 truncate">{{ result.lineName }} · {{ result.direction === 'retour' ? 'Retour' : 'Aller' }}</p>
           </div>
-          <div class="result-info">
-            <div class="result-title">{{ result.code }} - {{ result.name }}</div>
-            <div class="result-subtitle">{{ result.description || 'Ligne SOTRA' }}</div>
-          </div>
+          <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">chevron_right</span>
         </div>
-        
-        <div v-if="searchQuery && searchResults.length === 0" class="empty-state">
-          <p class="text-muted">Aucun résultat trouvé</p>
+
+        <div v-if="searchQuery && searchResults.length === 0" class="text-center py-gutter-xl">
+          <span class="material-symbols-outlined text-[48px] text-on-surface/30" aria-hidden="true">search_off</span>
+          <p class="font-body text-body-md text-on-surface/70 mt-gutter-sm">Aucun résultat trouvé</p>
         </div>
-        
-        <div v-if="!searchQuery" class="empty-state">
-          <p class="text-muted">Commencez à taper pour rechercher</p>
+
+        <div v-if="!searchQuery" class="text-center py-gutter-xl">
+          <span class="material-symbols-outlined text-[48px] text-on-surface/30" aria-hidden="true">search</span>
+          <p class="font-body text-body-md text-on-surface/70 mt-gutter-sm">Commencez à taper pour rechercher</p>
         </div>
       </div>
-    </div>
-    
+    </main>
+
     <BottomNav />
   </div>
 </template>
-
-<style scoped>
-.search-view {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  padding-bottom: var(--bottom-nav-height);
-}
-
-.search-header {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-md);
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
-  position: sticky;
-  top: 0;
-  z-index: 10;
-}
-
-.search-input {
-  flex: 1;
-  padding: var(--spacing-sm) var(--spacing-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  font-size: 1rem;
-  outline: none;
-}
-
-.search-input:focus {
-  border-color: var(--color-primary);
-}
-
-.search-content {
-  flex: 1;
-  padding: var(--spacing-md);
-}
-
-.filter-tabs {
-  display: flex;
-  gap: var(--spacing-sm);
-  margin-bottom: var(--spacing-md);
-}
-
-.filter-tab {
-  padding: var(--spacing-xs) var(--spacing-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  background: var(--color-surface);
-  cursor: pointer;
-  font-size: 0.875rem;
-  transition: all var(--transition-fast);
-}
-
-.filter-tab.active {
-  background: var(--color-primary);
-  color: white;
-  border-color: var(--color-primary);
-}
-
-.results-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-}
-
-.result-item {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-  padding: var(--spacing-md);
-  background: var(--color-surface);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background var(--transition-fast);
-}
-
-.result-item:active {
-  background: var(--color-surface-hover);
-}
-
-.result-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.result-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.result-title {
-  font-weight: 500;
-  font-size: 0.9375rem;
-}
-
-.result-subtitle {
-  font-size: 0.8125rem;
-  color: var(--color-text-muted);
-}
-
-.empty-state {
-  text-align: center;
-  padding: var(--spacing-xl);
-}
-</style>

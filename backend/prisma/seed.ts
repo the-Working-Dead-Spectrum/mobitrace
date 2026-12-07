@@ -1,6 +1,12 @@
 import { PrismaClient } from '@prisma/client';
+import * as fs from 'fs';
+import * as path from 'path';
 
 const prisma = new PrismaClient();
+
+function readGeojson(name: string) {
+  return JSON.parse(fs.readFileSync(path.join(__dirname, '../docs', name), 'utf-8'));
+}
 
 async function main() {
   console.log('🌱 Seeding database...');
@@ -20,91 +26,130 @@ async function main() {
     console.log('🧹 Cleaned existing data');
   }
 
-  // Create SOTRA lines for Abidjan
-  const lines = [
-    { code: '1', name: 'Yopougon - Plateau', description: 'Ligne principale Yopougon vers Plateau', color: '#FF6B35' },
-    { code: '5', name: 'Abobo - Plateau', description: 'Ligne Abobo vers Plateau', color: '#004E89' },
-    { code: '15', name: 'Cocody - Plateau', description: 'Ligne Cocody vers Plateau', color: '#2E8B57' },
-    { code: '23', name: 'Treichville - Plateau', description: 'Ligne Treichville vers Plateau', color: '#DC143C' },
-    { code: '34', name: 'Marcory - Plateau', description: 'Ligne Marcory vers Plateau', color: '#9370DB' },
-    { code: '45', name: 'Koumassi - Plateau', description: 'Ligne Koumassi vers Plateau', color: '#FF8C00' },
-    { code: '50', name: 'Port-Bouët - Plateau', description: 'Ligne Port-Bouët vers Plateau', color: '#20B2AA' },
-    { code: '60', name: 'Yopougon - Abobo', description: 'Ligne transversale Yopougon Abobo', color: '#8B4513' },
-  ];
+  // 1. Import des lignes SOTRA depuis abidjantransport-lignes.geojson
+  const lignesData = readGeojson('abidjantransport-lignes.geojson');
+  const lineFeatures = lignesData.features as Array<{ geometry: any; properties: any }>;
 
-  const sampleRoute = {
-    type: 'LineString',
-    coordinates: [
-      [-4.0123, 5.3600], [-4.0100, 5.3580], [-4.0080, 5.3560],
-      [-4.0050, 5.3540], [-4.0020, 5.3520], [-4.0000, 5.3500],
-      [-3.9980, 5.3480], [-3.9950, 5.3460],
-    ],
-  };
+  let lineCount = 0;
+  for (const feature of lineFeatures) {
+    const geom = feature.geometry;
+    const props = feature.properties || {};
+    const lineCode = (props.code || props.name || `L${String(lineCount + 1).padStart(3, '0')}`).toString();
+    const lineName = (props.name || props.nom || `Ligne SOTRA ${lineCode}`).toString();
+    const color = (props.color || '#123C43').toString();
 
-  for (const lineData of lines) {
-    const line = await prisma.line.create({ data: lineData });
-    console.log(`✅ Created line: ${line.code} - ${line.name}`);
+    const line = await prisma.line.create({
+      data: { code: lineCode, name: lineName, description: null, color, isActive: true },
+    });
 
-    for (const direction of ['aller', 'retour'] as const) {
-      // Use raw SQL to create route with geometry
-      const routeId = `route_${line.id}_${direction}`;
-      await prisma.$executeRaw`
-        INSERT INTO routes (id, "lineId", direction, geometry, distance, duration, "isActive", "createdAt", "updatedAt")
-        VALUES (
-          ${routeId},
-          ${line.id},
-          ${direction},
-          ST_GeomFromGeoJSON(${JSON.stringify(sampleRoute)}),
-          15000,
-          45,
-          true,
-          NOW(),
-          NOW()
-        )
-      `;
+    // Créer une route aller avec la géométrie PostGIS
+    if (geom && (geom.type === 'LineString' || geom.type === 'MultiLineString')) {
+      // Si MultiLineString, prendre le premier LineString pour correspondre au type de colonne
+      const lineStringGeom = geom.type === 'MultiLineString'
+        ? { type: 'LineString', coordinates: geom.coordinates[0] as any }
+        : geom;
+      const routeId = `route_${line.id}_aller`;
+      await prisma.$executeRawUnsafe(
+        `INSERT INTO routes (id, "lineId", direction, geometry, distance, duration, "isActive", "createdAt", "updatedAt")
+         VALUES ($1, $2, 'aller', ST_GeomFromGeoJSON($3), 0, 30, true, NOW(), NOW())`,
+        routeId,
+        line.id,
+        JSON.stringify(lineStringGeom),
+      );
 
-      // Create stops
-      const stops = [
-        { name: `${line.name} - Terminus ${direction === 'aller' ? 'Départ' : 'Arrivée'}`, code: `${line.code}001`, sequence: 1, isTerminus: true, coordinates: [-4.0123, 5.3600] },
-        { name: 'Arrêt 2', code: `${line.code}002`, sequence: 2, isTerminus: false, coordinates: [-4.0100, 5.3580] },
-        { name: 'Arrêt 3', code: `${line.code}003`, sequence: 3, isTerminus: false, coordinates: [-4.0080, 5.3560] },
-        { name: 'Arrêt 4', code: `${line.code}004`, sequence: 4, isTerminus: false, coordinates: [-4.0050, 5.3540] },
-        { name: `${line.name} - Terminus ${direction === 'aller' ? 'Arrivée' : 'Départ'}`, code: `${line.code}005`, sequence: 5, isTerminus: true, coordinates: [-3.9950, 5.3460] },
-      ];
-
-      for (const stopData of stops) {
-        const stopId = `stop_${line.id}_${direction}_${stopData.sequence}`;
-        await prisma.$executeRaw`
-          INSERT INTO stops (id, "routeId", name, code, sequence, geometry, "isTerminus", "createdAt", "updatedAt")
-          VALUES (
-            ${stopId},
-            ${routeId},
-            ${stopData.name},
-            ${stopData.code},
-            ${stopData.sequence},
-            ST_GeomFromGeoJSON(${JSON.stringify({ type: 'Point', coordinates: stopData.coordinates })}),
-            ${stopData.isTerminus},
-            NOW(),
-            NOW()
-          )
-        `;
-      }
+      // Route retour (même géométrie pour le seed)
+      const routeIdRetour = `route_${line.id}_retour`;
+      await prisma.$executeRawUnsafe(
+        `INSERT INTO routes (id, "lineId", direction, geometry, distance, duration, "isActive", "createdAt", "updatedAt")
+         VALUES ($1, $2, 'retour', ST_GeomFromGeoJSON($3), 0, 30, true, NOW(), NOW())`,
+        routeIdRetour,
+        line.id,
+        JSON.stringify(lineStringGeom),
+      );
     }
 
-    // Create sample vehicles
-    for (let i = 1; i <= 3; i++) {
+    // Créer quelques véhicules par ligne
+    for (let i = 1; i <= 2; i++) {
       await prisma.vehicle.create({
         data: {
-          plateNumber: `AB-${line.code}${String(i).padStart(3, '0')}-CD`,
+          plateNumber: `AB-${lineCode}-${String(i).padStart(3, '0')}`,
           lineId: line.id,
           type: 'BUS',
           capacity: 70,
+          isActive: true,
         },
       });
     }
+
+    lineCount++;
+  }
+  console.log(`✅ ${lineCount} lignes SOTRA importées`);
+
+  // 2. Import des arrêts/gares depuis gares-routieres-et-arrets-bus-et-bateaux-sotra.geojson
+  const arretsData = readGeojson('gares-routieres-et-arrets-bus-et-bateaux-sotra.geojson');
+  const arretFeatures = arretsData.features as Array<{ geometry: any; properties: any }>;
+
+  // Récupérer la première ligne et sa route pour associer les arrêts
+  const firstLine = await prisma.line.findFirst();
+  if (!firstLine) {
+    console.error('❌ Aucune ligne créée, impossible d\'associer les arrêts');
+    return;
+  }
+  const firstRoute = await prisma.route.findFirst({ where: { lineId: firstLine.id } });
+  if (!firstRoute) {
+    console.error('❌ Aucune route trouvée');
+    return;
   }
 
-  // System configuration
+  let stopCount = 0;
+  for (const feature of arretFeatures) {
+    const props = feature.properties || {};
+    const lieu = (props.Lieu || props.nom || `Arrêt ${stopCount + 1}`).toString();
+
+    // Extraire lat/lon depuis _geopoint ("lat,lon") ou centroïde du polygon
+    let lat: number | null = null;
+    let lon: number | null = null;
+
+    const geopoint = props._geopoint || props.geopoint;
+    if (typeof geopoint === 'string') {
+      const parts = geopoint.split(',').map(Number);
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        lat = parts[0];
+        lon = parts[1];
+      }
+    }
+
+    if ((lat === null || lon === null) && feature.geometry) {
+      const coords = feature.geometry.coordinates;
+      if (feature.geometry.type === 'Polygon' && coords[0]) {
+        const ring = coords[0];
+        lat = ring.reduce((sum: number, c: number[]) => sum + c[1], 0) / ring.length;
+        lon = ring.reduce((sum: number, c: number[]) => sum + c[0], 0) / ring.length;
+      } else if (feature.geometry.type === 'Point' && coords.length === 2) {
+        lon = coords[0];
+        lat = coords[1];
+      }
+    }
+
+    if (lat === null || lon === null) continue;
+
+    const stopId = `stop_${stopCount}`;
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO stops (id, "routeId", name, code, sequence, geometry, "isTerminus", "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, $4, $5, ST_GeomFromGeoJSON($6), $7, NOW(), NOW())`,
+      stopId,
+      firstRoute.id,
+      lieu,
+      `STP${String(stopCount + 1).padStart(3, '0')}`,
+      stopCount + 1,
+      JSON.stringify({ type: 'Point', coordinates: [lon, lat] }),
+      stopCount === 0,
+    );
+    stopCount++;
+  }
+  console.log(`✅ ${stopCount} arrêts importés`);
+
+  // 3. Configuration système
   await prisma.systemConfig.createMany({
     data: [
       { key: 'gps_accuracy_threshold', value: 100, description: 'Max GPS accuracy in meters' },
