@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException, forwardRef, Inject 
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { RedisService, SharingSessionData } from '../../infrastructure/redis/redis.service';
 import { QueueService, TripMonitoringJobData } from '../../infrastructure/queues/queue.service';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { CreateSharingSessionDto, SharePositionDto, StopSharingDto, SharingStatus } from '../../common/validators/dto';
 import { VehiclesService } from '../vehicles/vehicles.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -13,6 +14,7 @@ export class SharingService {
     private prisma: PrismaService,
     private redis: RedisService,
     private queue: QueueService,
+    @Inject(forwardRef(() => RealtimeGateway)) private realtimeGateway: RealtimeGateway,
     @Inject(forwardRef(() => VehiclesService)) private vehiclesService: VehiclesService,
     @Inject(forwardRef(() => NotificationsService)) private notificationsService: NotificationsService,
   ) {}
@@ -116,6 +118,23 @@ export class SharingService {
       cached.status = SharingStatus.ACTIVE;
       cached.consentGiven = true;
       await this.redis.setSharingSession(sessionId, cached);
+    }
+
+    // Broadcast new active session to all connected clients
+    try {
+      const fullSession = await this.prisma.sharingSession.findUnique({
+        where: { id: sessionId },
+        include: {
+          line: true,
+          vehicle: true,
+          route: true,
+        },
+      });
+      if (fullSession) {
+        this.realtimeGateway.broadcastNewSession(fullSession);
+      }
+    } catch (error) {
+      console.error('Failed to broadcast new session:', error);
     }
 
     return session;

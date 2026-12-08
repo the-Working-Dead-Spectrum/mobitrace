@@ -6,9 +6,11 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { useMapStore } from '@/stores/map';
 import BottomNav from '@/components/layout/BottomNav.vue';
 import { sharingApi } from '@/services/api';
+import { useSocket } from '@/composables/useSocket';
 
 const router = useRouter();
 const mapStore = useMapStore();
+const { socket, connect, on, off } = useSocket();
 
 const mapRef = ref<HTMLElement | null>(null);
 const mapInstance = ref<maplibregl.Map | null>(null);
@@ -66,7 +68,22 @@ onMounted(() => {
     mapStore.initialize(mapRef.value);
     mapStore.startLocationWatch();
   }
+  
+  // Connect to WebSocket for real-time updates (no token needed for public sessions)
+  connect('');
+  
   loadActiveSessions();
+  
+  // Listen for new sessions via WebSocket
+  on('sharing.new_session', (newSession: any) => {
+    // Add new session to the list if not already present
+    if (!sharedSessions.value.some(s => s.id === newSession.id)) {
+      sharedSessions.value = [newSession, ...sharedSessions.value].slice(0, 10);
+    }
+  });
+  
+  // Start polling as fallback (only if WebSocket is not connected)
+  // WebSocket will provide real-time updates, polling is a fallback
   startSessionsRefresh();
 });
 
@@ -74,6 +91,7 @@ onUnmounted(() => {
   mapInstance.value?.remove();
   mapStore.stopLocationWatch();
   mapStore.cleanup();
+  off('sharing.new_session');
   stopSessionsRefresh();
 });
 

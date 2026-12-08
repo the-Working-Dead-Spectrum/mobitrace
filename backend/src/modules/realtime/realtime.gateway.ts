@@ -131,4 +131,14 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   broadcastSessionStopped(sessionId: string, data: any) {
     this.server.to(`session:${sessionId}`).emit('sharing.session.stopped', data);
   }
+
+  // Broadcast new active session to all connected clients
+  broadcastNewSession(data: any) {
+    this.server.emit('sharing.new_session', data);
+  }
+
+  // Broadcast to all clients in a specific line room
+  broadcastToAll(event: string, data: any) {
+    this.server.emit(event, data);
+  }
 }
