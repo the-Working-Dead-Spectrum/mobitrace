@@ -21,6 +21,9 @@ const showSelectedCard = ref(true);
 const sharedSessions = ref<any[]>([]);
 const sharedSessionsLoading = ref(false);
 const sessionsRefreshInterval = ref<ReturnType<typeof setInterval> | null>(null);
+const userMarker = ref<maplibregl.Marker | null>(null);
+const sessionMarkers = ref<Map<string, maplibregl.Marker>>(new Map());
+const showUserLocation = ref(true);
 
 const lineFilters = ref([
   { code: 'all', label: 'Toutes' },
@@ -99,7 +102,31 @@ onMounted(() => {
   startSessionsRefresh();
 });
 
+// Watch for user location changes
+watch(() => mapStore.userLocation, (newLocation) => {
+  if (newLocation && showUserLocation.value) {
+    updateUserMarker();
+  }
+}, { immediate: true });
+
+// Watch for active sessions changes
+watch(() => sharedSessions.value, (newSessions) => {
+  if (newSessions.length > 0 && mapInstance.value) {
+    updateSessionMarkers();
+  }
+}, { deep: true, immediate: true });
+
 onUnmounted(() => {
+  // Clean up user marker
+  if (userMarker.value) {
+    userMarker.value.remove();
+    userMarker.value = null;
+  }
+  
+  // Clean up session markers
+  sessionMarkers.value.forEach(marker => marker.remove());
+  sessionMarkers.value.clear();
+  
   mapInstance.value?.remove();
   mapStore.stopLocationWatch();
   mapStore.cleanup();
@@ -133,6 +160,133 @@ function handleSearch() {
 
 function startSharing() {
   router.push('/share');
+}
+
+// Create or update user location marker
+function updateUserMarker() {
+  if (!mapInstance.value || !mapStore.userLocation) {
+    return;
+  }
+
+  const position = mapStore.userLocation;
+  
+  // Remove existing user marker
+  if (userMarker.value) {
+    userMarker.value.remove();
+    userMarker.value = null;
+  }
+
+  if (!showUserLocation.value) {
+    return;
+  }
+
+  // Create user marker
+  const el = document.createElement('div');
+  el.style.width = '24px';
+  el.style.height = '24px';
+  el.style.backgroundColor = '#123C43';
+  el.style.borderRadius = '50%';
+  el.style.border = '3px solid white';
+  el.style.boxShadow = '0 2px 4px rgba(0,0,0,0.3)';
+  el.style.display = 'flex';
+  el.style.alignItems = 'center';
+  el.style.justifyContent = 'center';
+  el.style.cursor = 'pointer';
+  
+  const iconEl = document.createElement('span');
+  iconEl.className = 'material-symbols-outlined';
+  iconEl.style.fontSize = '14px';
+  iconEl.style.color = 'white';
+  iconEl.textContent = 'my_location';
+  el.appendChild(iconEl);
+  
+  el.title = 'Ma position';
+  
+  userMarker.value = new maplibregl.Marker({ element: el, anchor: 'center' });
+  userMarker.value.setLngLat([position.coords.longitude, position.coords.latitude]);
+  
+  // Add popup
+  const accuracy = position.coords.accuracy ? position.coords.accuracy.toFixed(0) + 'm' : 'N/A';
+  userMarker.value.setPopup(new maplibregl.Popup({ offset: 25 }).setHTML(
+    `<div style="min-width: 120px;"><strong>Ma position</strong><br>Précision: ${accuracy}</div>`
+  ));
+  
+  userMarker.value.addTo(mapInstance.value);
+  
+  // Center map on user if it's the first location
+  if (mapInstance.value.getZoom() < 10) {
+    mapInstance.value.flyTo({
+      center: [position.coords.longitude, position.coords.latitude],
+      zoom: 14,
+      duration: 1000
+    });
+  }
+}
+
+// Toggle user location visibility
+function toggleUserLocation() {
+  showUserLocation.value = !showUserLocation.value;
+  if (!showUserLocation.value && userMarker.value) {
+    userMarker.value.remove();
+    userMarker.value = null;
+  } else if (showUserLocation.value && mapStore.userLocation) {
+    updateUserMarker();
+  }
+}
+
+// Update session markers on the map
+function updateSessionMarkers() {
+  if (!mapInstance.value) return;
+
+  // Clear existing session markers
+  sessionMarkers.value.forEach(marker => marker.remove());
+  sessionMarkers.value.clear();
+
+  // Add markers for each active session
+  sharedSessions.value.forEach(session => {
+    const position = session.positions?.[0] || 
+      (session.lastLatitude && session.lastLongitude ? 
+        { latitude: session.lastLatitude, longitude: session.lastLongitude } : null);
+    
+    if (!position) return;
+
+    const el = document.createElement('div');
+    el.style.width = '24px';
+    el.style.height = '24px';
+    el.style.backgroundColor = session.line?.color || '#FF6B35';
+    el.style.borderRadius = '50%';
+    el.style.border = '3px solid white';
+    el.style.boxShadow = '0 2px 4px rgba(0,0,0,0.3)';
+    el.style.display = 'flex';
+    el.style.alignItems = 'center';
+    el.style.justifyContent = 'center';
+    el.style.cursor = 'pointer';
+    
+    const iconEl = document.createElement('span');
+    iconEl.className = 'material-symbols-outlined';
+    iconEl.style.fontSize = '14px';
+    iconEl.style.color = 'white';
+    iconEl.textContent = 'directions_bus';
+    el.appendChild(iconEl);
+    
+    el.title = `Bus ${session.vehicle?.plateNumber || 'N/A'} - Ligne ${session.line?.code || 'N/A'}`;
+    
+    const marker = new maplibregl.Marker({ element: el, anchor: 'center' });
+    marker.setLngLat([position.longitude, position.latitude]);
+    
+    // Add popup
+    const popupContent = `
+      <div style="min-width: 150px;">
+        <strong>Bus ${session.vehicle?.plateNumber || 'N/A'}</strong><br>
+        Ligne: ${session.line?.code || 'N/A'}<br>
+        Statut: ${session.status}
+      </div>
+    `;
+    marker.setPopup(new maplibregl.Popup({ offset: 25 }).setHTML(popupContent));
+    
+    marker.addTo(mapInstance.value);
+    sessionMarkers.value.set(session.id, marker);
+  });
 }
 </script>
 
@@ -183,7 +337,7 @@ function startSharing() {
             <span class="inline-block w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
             <span class="font-label text-label-sm">{{ mapStore.activeVehicles.length }} bus localisés</span>
           </span>
-          <button type="button" aria-label="Recentrer la carte sur Abidjan" class="pointer-events-auto inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface text-primary border border-outline/20 shadow-sm hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+          <button type="button" @click="toggleUserLocation" aria-label="Afficher/Masquer ma position" class="pointer-events-auto inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface text-primary border border-outline/20 shadow-sm hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change" :class="{ 'bg-primary text-on-primary': showUserLocation }">
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">my_location</span>
           </button>
         </div>
