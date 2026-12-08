@@ -1,113 +1,63 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useSharingStore } from '@/stores/sharing';
+import { sharingApi } from '@/services/api';
 import { useSocket } from '@/composables/useSocket';
-import { useMapStore } from '@/stores/map';
 import BottomNav from '@/components/layout/BottomNav.vue';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import type { SharingSession, SharedPosition } from '@/types/api';
 
 const route = useRoute();
 const router = useRouter();
-const sharingStore = useSharingStore();
-const mapStore = useMapStore();
 const { socket, connect, on, off, isConnected } = useSocket();
 
-const token = computed(() => route.params.token as string);
-const sessionId = computed(() => sharingStore.currentSession?.id);
-const lineId = computed(() => sharingStore.currentSession?.lineId);
-const isLoading = ref(true);
-const hasError = ref(false);
-const errorMessage = ref('');
+// State
+const session = ref<SharingSession | null>(null);
+const loading = ref(true);
+const error = ref<string | null>(null);
+const userLocation = ref<GeolocationPosition | null>(null);
+const userLocationError = ref<string | null>(null);
 
+// Map state
 const mapRef = ref<HTMLElement | null>(null);
 const mapInstance = ref<maplibregl.Map | null>(null);
-const positionMarker = ref<maplibregl.Marker | null>(null);
+const busMarker = ref<maplibregl.Marker | null>(null);
+const userMarker = ref<maplibregl.Marker | null>(null);
 
-const lastPosition = computed(() => sharingStore.lastPosition);
-const sessionStatus = computed(() => sharingStore.sessionStatus);
-const isActive = computed(() => sharingStore.isActive);
+// Watch ID for geolocation
+let watchId: number | null = null;
 
-let positionRefreshTimer: ReturnType<typeof setInterval> | null = null;
+// Session token from route
+const sessionToken = computed(() => route.params.token as string);
 
-function formatPosition(lat: number, lng: number): string {
-  return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-}
-
+// Load session data
 async function loadSession() {
+  if (!sessionToken.value) return;
+  
+  loading.value = true;
+  error.value = null;
+  
   try {
-    await sharingStore.loadSession(token.value);
-    await connect(token.value);
-    setupSocketListeners();
-
-    // Join session room for session-level events
-    if (sessionId.value) {
-      (socket as any)?.emit('join-session', { sessionId: sessionId.value });
+    // Use getByToken instead of getById since we have the token
+    const response = await sharingApi.getByToken(sessionToken.value);
+    const data = response.data.data || response.data;
+    session.value = data;
+    
+    // If we have the session, initialize map
+    if (session.value && mapRef.value) {
+      initializeMap();
+      updateMarkers();
     }
-    // Join line room for position updates
-    if (lineId.value) {
-      (socket as any)?.emit('join-line', { lineId: lineId.value });
-    }
-
-    // Poll position every 5 seconds as fallback
-    positionRefreshTimer = setInterval(() => {
-      if (isActive.value && sessionId.value) {
-        sharingStore.loadSession(token.value).catch(() => {});
-      }
-    }, 5000);
-  } catch (err) {
-    hasError.value = true;
-    errorMessage.value = err.response?.data?.message || 'Session introuvable';
+  } catch (err: any) {
+    error.value = err.response?.data?.message || 'Session introuvable';
+    console.error('Failed to load session:', err);
   } finally {
-    isLoading.value = false;
+    loading.value = false;
   }
 }
 
-function setupSocketListeners() {
-  on('bus.position.updated', (data: any) => {
-    if (lineId.value && data.lineId === lineId.value && data.latitude && data.longitude) {
-      updateMapPosition(data.latitude, data.longitude);
-    }
-  });
-
-  on('sharing.session.stopped', (data: any) => {
-    if (sessionId.value && data.sessionId === sessionId.value) {
-      // Session stopped by owner - could redirect or show stopped state
-    }
-  });
-
-  on('sharing.trip.terminus_reached', (data: any) => {
-    if (sessionId.value && data.sessionId === sessionId.value) {
-      // Terminus reached
-    }
-  });
-
-  on('sharing.trip.suspected_end', (data: any) => {
-    if (sessionId.value && data.sessionId === sessionId.value) {
-      // Suspected end
-    }
-  });
-
-  on('bus.position.expired', (data: any) => {
-    // Handle position expiry
-  });
-}
-
-function updateMapPosition(lat: number, lng: number) {
-  if (!mapInstance.value) return;
-
-  if (positionMarker.value) {
-    positionMarker.value.setLngLat([lng, lat]);
-    mapInstance.value.flyTo({ center: [lng, lat], zoom: 15, duration: 1000 });
-  } else {
-    positionMarker.value = new maplibregl.Marker({ color: '#123C43' })
-      .setLngLat([lng, lat])
-      .addTo(mapInstance.value);
-    mapInstance.value.flyTo({ center: [lng, lat], zoom: 15, duration: 1000 });
-  }
-}
-
+// Initialize map
 function initializeMap() {
   if (!mapRef.value || mapInstance.value) return;
 
@@ -115,6 +65,7 @@ function initializeMap() {
     container: mapRef.value,
     style: {
       version: 8,
+      glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
       sources: {
         osm: {
           type: 'raster',
@@ -133,31 +84,308 @@ function initializeMap() {
         },
       ],
     },
-    center: [-4.006, 5.348],
+    center: [-4.006, 5.348], // Abidjan center
     zoom: 13,
   });
 
   mapInstance.value.addControl(new maplibregl.NavigationControl(), 'top-right');
-
-  // If we already have a last position, show it
-  if (lastPosition.value) {
-    updateMapPosition(lastPosition.value.latitude, lastPosition.value.longitude);
+  
+  // Fit map to both positions if available
+  if (session.value && userLocation.value) {
+    fitToPositions();
   }
 }
 
-onMounted(() => {
-  loadSession();
+// Create marker for a position
+function createMarker(position: { latitude: number; longitude: number }, color: string, icon: string, label: string) {
+  const el = document.createElement('div');
+  el.style.width = '32px';
+  el.style.height = '32px';
+  el.style.backgroundColor = color;
+  el.style.borderRadius = '50%';
+  el.style.border = '3px solid white';
+  el.style.boxShadow = '0 2px 4px rgba(0,0,0,0.3)';
+  el.style.display = 'flex';
+  el.style.alignItems = 'center';
+  el.style.justifyContent = 'center';
+  el.style.cursor = 'pointer';
+  
+  const iconEl = document.createElement('span');
+  iconEl.className = 'material-symbols-outlined';
+  iconEl.style.fontSize = '16px';
+  iconEl.style.color = 'white';
+  iconEl.textContent = icon;
+  el.appendChild(iconEl);
+  
+  el.title = label;
+  
+  return new maplibregl.Marker({ element: el, anchor: 'center' });
+}
+
+// Update markers on map
+function updateMarkers() {
+  if (!mapInstance.value || !session.value) return;
+
+  // Remove existing markers
+  if (busMarker.value) {
+    busMarker.value.remove();
+    busMarker.value = null;
+  }
+  if (userMarker.value) {
+    userMarker.value.remove();
+    userMarker.value = null;
+  }
+
+  // Get bus position (from last position or lastLatitude/lastLongitude)
+  const busPosition = getBusPosition();
+  if (busPosition) {
+    busMarker.value = createMarker(
+      busPosition,
+      '#FF6B35', // Orange for bus
+      'directions_bus',
+      `Bus ${session.value.vehicle?.plateNumber || 'N/A'}`
+    );
+    busMarker.value.setLngLat([busPosition.longitude, busPosition.latitude]);
+    
+    // Add popup
+    const popupContent = `
+      <div style="min-width: 150px;">
+        <strong>Bus ${session.value.vehicle?.plateNumber || 'N/A'}</strong><br>
+        Ligne: ${session.value.line?.code || 'N/A'}<br>
+        Statut: ${session.value.status}
+      </div>
+    `;
+    busMarker.value.setPopup(new maplibregl.Popup({ offset: 25 }).setHTML(popupContent));
+    busMarker.value.addTo(mapInstance.value);
+  }
+
+  // Get user position
+  if (userLocation.value) {
+    userMarker.value = createMarker(
+      { 
+        latitude: userLocation.value.coords.latitude, 
+        longitude: userLocation.value.coords.longitude 
+      },
+      '#123C43', // Primary color for user
+      'my_location',
+      'Ma position'
+    );
+    userMarker.value.setLngLat([
+      userLocation.value.coords.longitude,
+      userLocation.value.coords.latitude
+    ]);
+    
+    userMarker.value.setPopup(new maplibregl.Popup({ offset: 25 }).setHTML(
+      '<div style="min-width: 120px;"><strong>Ma position</strong><br>Précision: ' + 
+      (userLocation.value.coords.accuracy ? userLocation.value.coords.accuracy.toFixed(0) + 'm' : 'N/A') + '</div>'
+    ));
+    userMarker.value.addTo(mapInstance.value);
+  }
+
+  // Fit map to show both positions
+  fitToPositions();
+}
+
+// Get bus position from session
+function getBusPosition(): { latitude: number; longitude: number } | null {
+  if (!session.value) return null;
+  
+  // Try positions array first
+  if (session.value.positions && session.value.positions.length > 0) {
+    const lastPos = session.value.positions[0];
+    return { 
+      latitude: lastPos.latitude, 
+      longitude: lastPos.longitude 
+    };
+  }
+  
+  // Fallback to lastLatitude/lastLongitude
+  if (session.value.lastLatitude && session.value.lastLongitude) {
+    return { 
+      latitude: session.value.lastLatitude, 
+      longitude: session.value.lastLongitude 
+    };
+  }
+  
+  return null;
+}
+
+// Fit map to show both positions
+function fitToPositions() {
+  if (!mapInstance.value) return;
+  
+  const bounds = new maplibregl.LngLatBounds();
+  
+  // Add bus position
+  const busPos = getBusPosition();
+  if (busPos) {
+    bounds.extend([busPos.longitude, busPos.latitude]);
+  }
+  
+  // Add user position
+  if (userLocation.value) {
+    bounds.extend([
+      userLocation.value.coords.longitude,
+      userLocation.value.coords.latitude
+    ]);
+  }
+  
+  // If we have positions, fit bounds
+  if (!bounds.isEmpty()) {
+    mapInstance.value.fitBounds(bounds, { padding: 50, duration: 1000 });
+  }
+}
+
+// Update bus position from WebSocket
+function updateBusPosition(position: { latitude: number; longitude: number; speed?: number; heading?: number }) {
+  if (!session.value) return;
+  
+  // Update session data
+  if (session.value.positions && session.value.positions.length > 0) {
+    session.value.positions[0] = {
+      ...session.value.positions[0],
+      latitude: position.latitude,
+      longitude: position.longitude,
+      speed: position.speed,
+      heading: position.heading,
+      timestamp: new Date().toISOString()
+    };
+  } else {
+    session.value.lastLatitude = position.latitude;
+    session.value.lastLongitude = position.longitude;
+  }
+  
+  updateMarkers();
+}
+
+// Setup WebSocket listeners
+function setupWebSocketListeners() {
+  if (!session.value) return;
+  
+  // Listen for position updates on this session's line
+  const lineId = session.value.lineId;
+  if (lineId) {
+    on('bus.position.updated', (data: any) => {
+      if (data.lineId === lineId && data.vehicleId === session.value?.vehicleId) {
+        updateBusPosition({
+          latitude: data.latitude,
+          longitude: data.longitude,
+          speed: data.speed,
+          heading: data.heading
+        });
+      }
+    });
+  }
+  
+  // Listen for session updates
+  on('sharing.session.stopped', (data: any) => {
+    if (data.sessionId === session.value?.id || data.id === session.value?.id) {
+      // Session stopped, go back
+      router.push('/line-tracking');
+    }
+  });
+}
+
+// Start watching user location
+function startLocationWatch() {
+  if (!navigator.geolocation) {
+    userLocationError.value = 'Géolocalisation non supportée';
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      userLocation.value = position;
+      userLocationError.value = null;
+      updateMarkers();
+    },
+    (err) => {
+      userLocationError.value = getLocationErrorMessage(err);
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  );
+
+  watchId = navigator.geolocation.watchPosition(
+    (position) => {
+      userLocation.value = position;
+      userLocationError.value = null;
+      updateMarkers();
+    },
+    (err) => {
+      userLocationError.value = getLocationErrorMessage(err);
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+  );
+}
+
+// Stop watching user location
+function stopLocationWatch() {
+  if (watchId !== null) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+  }
+}
+
+// Get location error message
+function getLocationErrorMessage(error: GeolocationPositionError): string {
+  switch (error.code) {
+    case error.PERMISSION_DENIED:
+      return 'Permission de localisation refusée';
+    case error.POSITION_UNAVAILABLE:
+      return 'Position non disponible';
+    case error.TIMEOUT:
+      return 'Délai d\'attente dépassé';
+    default:
+      return 'Erreur de géolocalisation';
+  }
+}
+
+// Go back
+function goBack() {
+  router.push('/line-tracking');
+}
+
+// Format date
+function formatDate(dateStr: string | undefined): string {
+  if (!dateStr) return '--';
+  return new Date(dateStr).toLocaleString('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+}
+
+// Lifecycle
+onMounted(async () => {
+  // Connect to WebSocket (no token needed for public sessions)
+  connect('');
+  
+  // Load session
+  await loadSession();
+  
+  // Start location watch
+  startLocationWatch();
+  
+  // Setup WebSocket listeners
+  setupWebSocketListeners();
 });
 
 onUnmounted(() => {
-  if (positionRefreshTimer) clearInterval(positionRefreshTimer);
+  stopLocationWatch();
   off('bus.position.updated');
   off('sharing.session.stopped');
-  off('sharing.trip.terminus_reached');
-  off('sharing.trip.suspected_end');
-  off('bus.position.expired');
-  mapInstance.value?.remove();
-  mapInstance.value = null;
+  
+  if (mapInstance.value) {
+    mapInstance.value.remove();
+    mapInstance.value = null;
+  }
+});
+
+// Watch for route changes (if sessionToken changes)
+watch(() => sessionToken.value, async (newToken) => {
+  if (newToken) {
+    await loadSession();
+  }
 });
 </script>
 
@@ -165,100 +393,93 @@ onUnmounted(() => {
   <div class="min-h-screen w-full max-w-[390px] mx-auto bg-background flex flex-col">
     <!-- Header -->
     <header class="bg-primary text-on-primary px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
-      <button @click="router.push('/')" aria-label="Retour à la carte" class="inline-flex items-center justify-center w-10 h-10 rounded bg-primary text-on-primary border border-on-primary/20 hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
+      <button @click="goBack" aria-label="Retour aux sessions" class="inline-flex items-center justify-center w-10 h-10 rounded bg-primary text-on-primary border border-on-primary/20 hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
         <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
       </button>
       <div class="flex flex-col">
         <h1 class="font-headline text-headline-md text-on-primary leading-tight">Suivi en direct</h1>
-        <span class="font-label text-label-sm text-on-primary/80">Position du bus partagée</span>
+        <span class="font-label text-label-sm text-on-primary/80">Position du bus</span>
       </div>
     </header>
 
-    <!-- Error State -->
-    <section v-if="hasError" class="flex-1 flex flex-col items-center justify-center text-center p-gutter-lg">
-      <span class="material-symbols-outlined text-[48px] text-on-surface/30" aria-hidden="true">error</span>
-      <h2 class="font-title text-title-md text-on-surface mt-gutter-md">Session introuvable</h2>
-      <p class="font-body text-body-sm text-on-surface/80 mt-gutter-sm">{{ errorMessage }}</p>
-      <button @click="router.push('/')" class="mt-gutter-lg inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-lg py-gutter-md rounded-md bg-secondary text-on-secondary font-label hover:opacity-90">
-        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">map</span>
-        <span class="font-label text-label-lg">Revenir à la carte</span>
-      </button>
-    </section>
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col gap-gutter-md px-page-margin py-gutter-md overflow-y-auto">
+      <!-- Loading state -->
+      <div v-if="loading" class="flex-1 flex flex-col items-center justify-center py-gutter-xl">
+        <span class="material-symbols-outlined text-[48px] text-primary animate-spin" aria-hidden="true">sync</span>
+        <p class="font-body text-body-md text-on-surface/80 mt-gutter-sm">Chargement de la session...</p>
+      </div>
 
-    <!-- Loading State -->
-    <section v-if="isLoading && !hasError" class="flex-1 flex flex-col items-center justify-center text-center p-gutter-lg">
-      <span class="material-symbols-outlined text-[32px] text-primary animate-pulse" aria-hidden="true">bus</span>
-      <p class="font-body text-body-sm text-on-surface/80 mt-gutter-sm">Chargement de la session...</p>
-    </section>
+      <!-- Error state -->
+      <div v-else-if="error" class="flex-1 flex flex-col items-center justify-center py-gutter-xl">
+        <span class="material-symbols-outlined text-[48px] text-error" aria-hidden="true">error</span>
+        <p class="font-body text-body-md text-error mt-gutter-sm">{{ error }}</p>
+        <button @click="goBack" class="mt-gutter-lg bg-secondary text-on-secondary px-gutter-lg py-gutter-sm rounded">
+          Retour
+        </button>
+      </div>
 
-    <!-- Active Tracking State -->
-    <section v-if="!isLoading && !hasError && sessionId" class="flex-1 flex flex-col gap-gutter-md px-page-margin pt-gutter-md pb-gutter-lg overflow-y-auto">
-      <!-- Live Map -->
-      <div ref="mapRef" class="w-full h-[225px] bg-background rounded-lg border border-outline/20 shadow-sm"></div>
-
-      <!-- Session Info Card -->
-      <article class="w-full bg-surface text-on-surface rounded-lg border border-outline/15 shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
-        <header class="flex items-center justify-between gap-gutter-sm">
-          <div class="flex items-center gap-gutter-sm">
-            <span class="inline-flex items-center justify-center min-w-[40px] h-9 px-gutter-sm rounded bg-primary text-on-primary font-mono text-mono-md tabular-nums">
-              {{ sharingStore.currentSession?.line?.code || '--' }}
-            </span>
-            <div class="flex flex-col">
-              <h2 class="font-title text-title-md text-on-surface">{{ sharingStore.currentSession?.line?.name || 'Ligne SOTRA' }}</h2>
-              <p class="font-body text-body-sm text-on-surface/80">
-                {{ sharingStore.currentSession?.direction === 'retour' ? 'Retour' : 'Aller' }}
-              </p>
-            </div>
-          </div>
-          <span class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full font-label" :class="isActive ? 'bg-success text-on-success' : 'bg-background text-on-background'">
-            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">{{ isActive ? 'sensors' : 'sensors_off' }}</span>
-            <span class="font-label text-label-sm">{{ isActive ? 'Actif' : 'Inactif' }}</span>
+      <!-- Session Info -->
+      <div v-else-if="session" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <span class="inline-flex items-center justify-center min-w-[48px] h-11 px-gutter-sm rounded bg-primary text-on-primary font-mono text-mono-md tabular-nums">
+            {{ session.vehicle?.plateNumber || 'N/A' }}
           </span>
-        </header>
-
-        <!-- Position Display -->
-        <div class="bg-background rounded-lg p-gutter-md border border-outline/10 flex flex-col gap-gutter-sm">
-          <div class="flex items-center justify-between">
-            <span class="font-label text-label-sm text-on-surface/70">Position actuelle</span>
-            <span class="font-label text-label-sm text-primary">{{ isConnected ? 'En direct' : 'Dernière connue' }}</span>
-          </div>
-          <div v-if="lastPosition" class="flex items-center gap-gutter-sm">
-            <span class="material-symbols-outlined text-primary text-[18px]" aria-hidden="true">location_on</span>
-            <span class="font-mono text-mono-sm text-on-surface tabular-nums">{{ formatPosition(lastPosition.latitude, lastPosition.longitude) }}</span>
-          </div>
-          <div v-if="lastPosition?.accuracy !== undefined" class="flex items-center gap-gutter-sm">
-            <span class="material-symbols-outlined text-on-surface/50 text-[16px]" aria-hidden="true">gps_fixed</span>
-            <span class="font-body text-body-xs text-on-surface/70">Précision ±{{ lastPosition.accuracy }} m</span>
-          </div>
-          <div class="flex items-center gap-gutter-sm">
-            <span class="material-symbols-outlined text-on-surface/50 text-[16px]" aria-hidden="true">schedule</span>
-            <span class="font-body text-body-xs text-on-surface/70">{{ lastPosition?.timestamp ? new Date(lastPosition.timestamp).toLocaleTimeString('fr-FR') : '--' }}</span>
+          <div class="flex-1 min-w-0">
+            <h2 class="font-title text-title-md text-on-surface">{{ session.line?.code }} - {{ session.line?.name }}</h2>
+            <p class="font-body text-body-sm text-on-surface/80">Contribué par: {{ session.contributorName || 'Anonyme' }}</p>
           </div>
         </div>
 
-        <!-- Stats -->
-        <div v-if="sharingStore.stats" class="grid grid-cols-2 gap-gutter-sm">
-          <div class="bg-background rounded-lg p-gutter-sm text-center">
-            <span class="font-label text-label-sm text-on-surface/70 block">Distance</span>
-            <span class="font-mono text-mono-md text-primary tabular-nums">{{ sharingStore.stats.totalDistanceKm.toFixed(1) }} km</span>
+        <div class="grid grid-cols-2 gap-gutter-md">
+          <div class="bg-background rounded p-gutter-sm">
+            <p class="font-label text-label-xs text-on-surface/60 uppercase">Statut</p>
+            <p class="font-title text-title-sm text-on-surface" :class="{
+              'text-success': session.status === 'ACTIVE',
+              'text-warning': session.status === 'SUSPECTED_END',
+              'text-error': session.status === 'STOPPED'
+            }">
+              {{ session.status }}
+            </p>
           </div>
-          <div class="bg-background rounded-lg p-gutter-sm text-center">
-            <span class="font-label text-label-sm text-on-surface/70 block">Envois</span>
-            <span class="font-mono text-mono-md text-primary tabular-nums">{{ sharingStore.stats.totalPositions }}</span>
+          <div class="bg-background rounded p-gutter-sm">
+            <p class="font-label text-label-xs text-on-surface/60 uppercase">Début</p>
+            <p class="font-title text-title-sm text-on-surface">{{ formatDate(session.startedAt) }}</p>
+          </div>
+          <div v-if="session.endedAt" class="bg-background rounded p-gutter-sm">
+            <p class="font-label text-label-xs text-on-surface/60 uppercase">Fin</p>
+            <p class="font-title text-title-sm text-on-surface">{{ formatDate(session.endedAt) }}</p>
+          </div>
+          <div class="bg-background rounded p-gutter-sm">
+            <p class="font-label text-label-xs text-on-surface/60 uppercase">Positions</p>
+            <p class="font-title text-title-sm text-on-surface">{{ session.totalPositions || 0 }}</p>
           </div>
         </div>
-      </article>
 
-      <!-- Privacy Notice -->
-      <aside class="bg-surface rounded-md border border-outline/15 p-gutter-md flex flex-col gap-gutter-sm">
-        <div class="flex items-start gap-gutter-sm">
-          <span class="material-symbols-outlined text-primary text-[18px] mt-0.5 shrink-0" aria-hidden="true">lock</span>
-          <p class="font-body text-body-sm text-on-surface/85 text-pretty">
-            Cette position est partagée anonymement par le passager du bus. Le suivi s'arrête automatiquement lorsque la session prend fin.
-          </p>
+        <!-- WebSocket connection status -->
+        <div class="flex items-center justify-center gap-gutter-sm pt-gutter-xs">
+          <span class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full font-label" :class="isConnected ? 'bg-success text-on-success' : 'bg-background text-on-background'">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">{{ isConnected ? 'sensors' : 'sensors_off' }}</span>
+            <span class="font-label text-label-sm">{{ isConnected ? 'Temps réel' : 'Hors ligne' }}</span>
+          </span>
         </div>
-      </aside>
-    </section>
+      </div>
+
+      <!-- Map -->
+      <div ref="mapRef" class="flex-1 w-full bg-background rounded-lg border border-outline/20 shadow-sm min-h-[300px]"></div>
+
+      <!-- Location error -->
+      <div v-if="userLocationError" class="bg-warning/10 text-warning text-body-sm px-gutter-md py-gutter-sm rounded border border-warning/30">
+        <span class="material-symbols-outlined text-[16px] mr-1" aria-hidden="true">error</span>
+        {{ userLocationError }}
+      </div>
+
+      <!-- Instructions -->
+      <div class="bg-surface/50 text-on-surface text-body-xs px-gutter-md py-gutter-sm rounded border border-outline/10">
+        <p><strong>Légende :</strong></p>
+        <p>🟠 = Bus (partage en cours) | 🔵 = Votre position</p>
+      </div>
+    </main>
 
     <!-- Bottom Navigation -->
     <BottomNav />
@@ -266,12 +487,12 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.animate-pulse {
-  animation: pulse 2s infinite;
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+.animate-spin {
+  animation: spin 1s linear infinite;
 }
 </style>
