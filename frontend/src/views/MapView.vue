@@ -18,6 +18,7 @@ const selectedBusId = ref<string | null>(null);
 const showSelectedCard = ref(true);
 const sharedSessions = ref<any[]>([]);
 const sharedSessionsLoading = ref(false);
+const sessionsRefreshInterval = ref<ReturnType<typeof setInterval> | null>(null);
 
 const lineFilters = ref([
   { code: 'all', label: 'Toutes' },
@@ -46,18 +47,34 @@ async function loadActiveSessions() {
   }
 }
 
+// Auto-refresh sessions every 5 seconds
+function startSessionsRefresh() {
+  sessionsRefreshInterval.value = setInterval(() => {
+    loadActiveSessions();
+  }, 5000);
+}
+
+function stopSessionsRefresh() {
+  if (sessionsRefreshInterval.value) {
+    clearInterval(sessionsRefreshInterval.value);
+    sessionsRefreshInterval.value = null;
+  }
+}
+
 onMounted(() => {
   if (mapRef.value) {
     mapStore.initialize(mapRef.value);
     mapStore.startLocationWatch();
   }
   loadActiveSessions();
+  startSessionsRefresh();
 });
 
 onUnmounted(() => {
   mapInstance.value?.remove();
   mapStore.stopLocationWatch();
   mapStore.cleanup();
+  stopSessionsRefresh();
 });
 
 function selectBus(id: string) {

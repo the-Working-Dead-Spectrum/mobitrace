@@ -386,24 +386,6 @@ export class SharingService {
     });
   }
 
-  // Get all active sharing sessions (any line)
-  async getAllActiveSessions() {
-    return this.prisma.sharingSession.findMany({
-      where: {
-        status: { in: [SharingStatus.ACTIVE, SharingStatus.SUSPECTED_END] },
-      },
-      include: {
-        line: true,
-        vehicle: true,
-        positions: {
-          orderBy: { timestamp: 'desc' },
-          take: 1,
-        },
-      },
-      orderBy: { startedAt: 'desc' },
-    });
-  }
-
   // Get session stats
   async getSessionStats(sessionId: string) {
     const session = await this.getSessionById(sessionId);

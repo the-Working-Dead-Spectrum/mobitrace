@@ -24,6 +24,10 @@ onMounted(async () => {
   if (token.value) {
     try {
       await sharingStore.loadSession(token.value);
+      // Auto-give consent if session is PENDING (consent was given in ShareView before starting)
+      if (sharingStore.isPending) {
+        await sharingStore.giveConsent();
+      }
     } catch (err) {
       console.error('Failed to load session:', err);
     }
