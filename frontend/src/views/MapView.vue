@@ -35,8 +35,10 @@ const filteredBuses = computed(() => {
 
 const isEmptyLine = computed(() => filteredBuses.value.length === 0 && searchQuery.value !== '');
 
-async function loadActiveSessions() {
-  sharedSessionsLoading.value = true;
+async function loadActiveSessions(silent = false) {
+  if (!silent) {
+    sharedSessionsLoading.value = true;
+  }
   try {
     const response = await sharingApi.getAllActive();
     const data = response.data.data || response.data;
@@ -45,14 +47,16 @@ async function loadActiveSessions() {
     console.error('Failed to load active sessions:', error);
     sharedSessions.value = [];
   } finally {
-    sharedSessionsLoading.value = false;
+    if (!silent) {
+      sharedSessionsLoading.value = false;
+    }
   }
 }
 
-// Auto-refresh sessions every 5 seconds
+// Auto-refresh sessions every 5 seconds (silent refresh)
 function startSessionsRefresh() {
   sessionsRefreshInterval.value = setInterval(() => {
-    loadActiveSessions();
+    loadActiveSessions(true); // silent = true: no loading indicator
   }, 5000);
 }
 
