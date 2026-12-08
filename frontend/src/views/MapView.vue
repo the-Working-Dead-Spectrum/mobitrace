@@ -85,6 +85,14 @@ onMounted(() => {
       sharedSessions.value = [newSession, ...sharedSessions.value].slice(0, 10);
     }
   });
+
+  // Listen for stopped sessions via WebSocket
+  on('sharing.session.stopped', (stoppedSession: any) => {
+    // Remove stopped session from the list
+    sharedSessions.value = sharedSessions.value.filter(
+      s => s.id !== stoppedSession.id && s.id !== stoppedSession.sessionId
+    );
+  });
   
   // Start polling as fallback (only if WebSocket is not connected)
   // WebSocket will provide real-time updates, polling is a fallback
@@ -96,6 +104,7 @@ onUnmounted(() => {
   mapStore.stopLocationWatch();
   mapStore.cleanup();
   off('sharing.new_session');
+  off('sharing.session.stopped');
   stopSessionsRefresh();
 });
 

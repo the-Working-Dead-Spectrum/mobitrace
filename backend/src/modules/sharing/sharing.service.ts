@@ -288,6 +288,19 @@ export class SharingService {
       // Queue unavailable
     }
 
+    // Broadcast session stopped to all connected clients
+    try {
+      const fullSession = await this.prisma.sharingSession.findUnique({
+        where: { id: sessionId },
+        include: { line: true, vehicle: true, route: true },
+      });
+      if (fullSession) {
+        this.realtimeGateway.broadcastSessionStopped(sessionId, fullSession);
+      }
+    } catch (error) {
+      console.error('Failed to broadcast stopped session:', error);
+    }
+
     return session;
   }
 
