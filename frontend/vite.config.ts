@@ -109,7 +109,7 @@ export default defineConfig({
       deny: ['**/screens/**'],
     },
     headers: {
-      'Content-Security-Policy': "default-src 'self' http://localhost:5173 http://localhost:3000 https://tile.openstreetmap.org https://demotiles.maplibre.org; script-src 'self' 'unsafe-eval' 'unsafe-inline' http://localhost:5173 http://localhost:3000 blob:; style-src 'self' 'unsafe-inline' http://localhost:5173 https://fonts.googleapis.com; img-src 'self' data: http://localhost:5173 http://localhost:3000 https://tile.openstreetmap.org https://demotiles.maplibre.org; connect-src 'self' http://localhost:5173 http://localhost:3000 ws://localhost:5173 ws://localhost:3000 https://fonts.googleapis.com https://tile.openstreetmap.org; font-src 'self' data: http://localhost:5173 https://fonts.googleapis.com; worker-src 'self' blob: http://localhost:5173;",
+      'Content-Security-Policy': "default-src 'self' http://localhost:5173 http://localhost:3000 https://tile.openstreetmap.org https://demotiles.maplibre.org https://fonts.googleapis.com https://fonts.gstatic.com; script-src 'self' 'unsafe-eval' 'unsafe-inline' http://localhost:5173 http://localhost:3000 blob:; style-src 'self' 'unsafe-inline' http://localhost:5173 https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data: http://localhost:5173 http://localhost:3000 https://tile.openstreetmap.org https://demotiles.maplibre.org; connect-src 'self' http://localhost:5173 http://localhost:3000 ws://localhost:5173 ws://localhost:3000 https://fonts.googleapis.com https://fonts.gstatic.com https://tile.openstreetmap.org; font-src 'self' data: http://localhost:5173 https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self' blob: http://localhost:5173;",
     },
     proxy: {
       '/api': {
