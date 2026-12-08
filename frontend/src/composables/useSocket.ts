@@ -70,7 +70,10 @@ export function useSocket() {
   }
 
   function on<T = any>(event: string, callback: (data: T) => void) {
-    socket.value?.on(event, callback);
+    socket.value?.on(event, (data: T) => {
+      console.log('[Socket] <-', event, data);
+      callback(data);
+    });
   }
 
   function off(event: string, callback?: (data: any) => void) {
@@ -78,6 +81,7 @@ export function useSocket() {
   }
 
   function emit(event: string, data: any) {
+    console.log('[Socket] ->', event, data);
     socket.value?.emit(event, data);
   }
 

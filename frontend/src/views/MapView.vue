@@ -5,6 +5,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useMapStore } from '@/stores/map';
 import BottomNav from '@/components/layout/BottomNav.vue';
+import { sharingApi } from '@/services/api';
 
 const router = useRouter();
 const mapStore = useMapStore();
@@ -15,6 +16,8 @@ const searchQuery = ref('');
 const selectedLineFilter = ref('all');
 const selectedBusId = ref<string | null>(null);
 const showSelectedCard = ref(true);
+const sharedSessions = ref<any[]>([]);
+const sharedSessionsLoading = ref(false);
 
 const lineFilters = ref([
   { code: 'all', label: 'Toutes' },
@@ -29,11 +32,26 @@ const filteredBuses = computed(() => {
 
 const isEmptyLine = computed(() => filteredBuses.value.length === 0 && searchQuery.value !== '');
 
+async function loadActiveSessions() {
+  sharedSessionsLoading.value = true;
+  try {
+    const response = await sharingApi.getAllActive();
+    const data = response.data.data || response.data;
+    sharedSessions.value = data.slice(0, 10);
+  } catch (error) {
+    console.error('Failed to load active sessions:', error);
+    sharedSessions.value = [];
+  } finally {
+    sharedSessionsLoading.value = false;
+  }
+}
+
 onMounted(() => {
   if (mapRef.value) {
     mapStore.initialize(mapRef.value);
     mapStore.startLocationWatch();
   }
+  loadActiveSessions();
 });
 
 onUnmounted(() => {
@@ -195,6 +213,40 @@ function startSharing() {
               </div>
             </div>
             <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">chevron_right</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Sharing Sessions -->
+      <section aria-label="Partages de position en cours" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-primary">Partages en cours</h2>
+        </div>
+
+        <div v-if="sharedSessionsLoading" class="flex items-center justify-center py-gutter-lg">
+          <span class="font-body text-body-sm text-on-surface/60">Chargement…</span>
+        </div>
+
+        <div v-else-if="sharedSessions.length === 0" class="text-center py-gutter-lg">
+          <span class="material-symbols-outlined text-[32px] text-on-surface/30" aria-hidden="true">location_on</span>
+          <p class="font-body text-body-sm text-on-surface/70 mt-gutter-sm">Aucun partage en cours pour l'instant</p>
+        </div>
+
+        <div v-else class="flex flex-col gap-gutter-sm">
+          <div v-for="session in sharedSessions" :key="session.id" class="bg-surface text-on-surface rounded-md border border-outline/15 p-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md">
+              <div class="flex flex-col">
+                <h3 class="font-title text-title-sm text-on-surface">{{ session.line?.code || 'L?' }} · {{ session.line?.name || 'Ligne SOTRA' }}</h3>
+                <p class="font-body text-body-xs text-on-surface/70">{{ session.vehicle?.plateNumber || 'Véhicule inconnu' }}</p>
+              </div>
+              <span class="inline-flex items-center gap-1 px-gutter-xs py-0.5 rounded text-[10px] font-label" :class="session.status === 'ACTIVE' ? 'bg-success text-on-success' : 'bg-warning text-on-warning'">
+                {{ session.status === 'ACTIVE' ? 'En direct' : 'Fin suspectée' }}
+              </span>
+            </div>
+            <div class="flex items-end gap-gutter-xs">
+              <span v-if="session.positions?.[0]?.speed" class="font-mono text-mono-sm text-on-surface tabular-nums">{{ session.positions[0].speed.toFixed(0) }} km/h</span>
+              <span v-else class="font-mono text-mono-sm text-on-surface/40 tabular-nums">-- km/h</span>
+            </div>
           </div>
         </div>
       </section>

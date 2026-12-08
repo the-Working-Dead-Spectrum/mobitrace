@@ -68,6 +68,7 @@ export const useMapStore = defineStore('map', () => {
       container,
       style: {
         version: 8,
+        glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
         sources: {
           osm: {
             type: 'raster',
@@ -291,6 +292,21 @@ export const useMapStore = defineStore('map', () => {
         ...v,
         line: v.line || { id: lineId, code: '', name: '', color: '#123C43' },
       }));
+      // Populate position cache so buses show immediately on initial load
+      data.forEach((v: any) => {
+        if (v.position) {
+          vehiclePositions.value.set(v.id, {
+            vehicleId: v.id,
+            latitude: v.position.latitude,
+            longitude: v.position.longitude,
+            altitude: v.position.altitude,
+            speed: v.position.speed,
+            heading: v.position.heading,
+            accuracy: v.position.accuracy,
+            timestamp: v.position.timestamp,
+          });
+        }
+      });
       updateVehiclesSource();
     } catch (error) {
       console.error('Failed to load vehicles:', error);

@@ -78,6 +78,7 @@ export const sharingApi = {
   stopSession: (id: string, data: any) => api.post(`/sharing/sessions/${id}/stop`, data),
   getStats: (id: string) => api.get(`/sharing/sessions/${id}/stats`),
   getActiveByLine: (lineId: string) => api.get(`/sharing/lines/${lineId}/active`),
+  getAllActive: () => api.get('/sharing/sessions/active'),
 };
 
 export const authApi = {

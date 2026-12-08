@@ -1,8 +1,10 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, forwardRef, Inject } from '@nestjs/common';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { RedisService, SharingSessionData } from '../../infrastructure/redis/redis.service';
 import { QueueService, TripMonitoringJobData } from '../../infrastructure/queues/queue.service';
 import { CreateSharingSessionDto, SharePositionDto, StopSharingDto, SharingStatus } from '../../common/validators/dto';
+import { VehiclesService } from '../vehicles/vehicles.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { v4 as uuidv4 } from 'crypto';
 
 @Injectable()
@@ -11,6 +13,8 @@ export class SharingService {
     private prisma: PrismaService,
     private redis: RedisService,
     private queue: QueueService,
+    @Inject(forwardRef(() => VehiclesService)) private vehiclesService: VehiclesService,
+    @Inject(forwardRef(() => NotificationsService)) private notificationsService: NotificationsService,
   ) {}
 
   // Start a new sharing session
@@ -169,6 +173,34 @@ export class SharingService {
       }
     } catch {
       // Redis unavailable, continue without cache
+    }
+
+    // Update vehicle position cache so line-tracking can see shared buses
+    if (session.vehicleId) {
+      try {
+        await this.vehiclesService.updatePosition(session.vehicleId, {
+          vehicleId: session.vehicleId,
+          latitude: data.latitude,
+          longitude: data.longitude,
+          altitude: data.altitude,
+          speed: data.speed,
+          heading: data.heading,
+          accuracy: data.accuracy,
+          timestamp: data.timestamp,
+        });
+        await this.notificationsService.broadcastPosition(session.lineId, {
+          vehicleId: session.vehicleId,
+          lineId: session.lineId,
+          latitude: data.latitude,
+          longitude: data.longitude,
+          speed: data.speed,
+          heading: data.heading,
+          accuracy: data.accuracy,
+          timestamp: data.timestamp,
+        });
+      } catch {
+        // Non-fatal: position already saved to shared_positions
+      }
     }
 
     // Queue for trip monitoring
@@ -354,6 +386,24 @@ export class SharingService {
     });
   }
 
+  // Get all active sharing sessions (any line)
+  async getAllActiveSessions() {
+    return this.prisma.sharingSession.findMany({
+      where: {
+        status: { in: [SharingStatus.ACTIVE, SharingStatus.SUSPECTED_END] },
+      },
+      include: {
+        line: true,
+        vehicle: true,
+        positions: {
+          orderBy: { timestamp: 'desc' },
+          take: 1,
+        },
+      },
+      orderBy: { startedAt: 'desc' },
+    });
+  }
+
   // Get session stats
   async getSessionStats(sessionId: string) {
     const session = await this.getSessionById(sessionId);
@@ -374,6 +424,24 @@ export class SharingService {
       durationMinutes: Math.floor(duration / 60000),
       averageSpeed: duration > 0 ? (totalDistance / (duration / 3600000)) : 0,
     };
+  }
+
+  async getAllActiveSessions() {
+    return this.prisma.sharingSession.findMany({
+      where: {
+        status: { in: [SharingStatus.ACTIVE, SharingStatus.SUSPECTED_END] },
+      },
+      include: {
+        vehicle: true,
+        route: true,
+        line: true,
+        positions: {
+          orderBy: { timestamp: 'desc' },
+          take: 1,
+        },
+      },
+      orderBy: { startedAt: 'desc' },
+    });
   }
 
   private calculateDistance(positions: { latitude: number; longitude: number }[]): number {

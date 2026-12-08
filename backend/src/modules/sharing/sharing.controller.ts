@@ -63,4 +63,10 @@ export class SharingController {
   async getActiveSessions(@Param('lineId') lineId: string) {
     return this.sharingService.getActiveSessions(lineId);
   }
+
+  @Get('sessions/active')
+  @ApiOperation({ summary: 'Get all active sharing sessions' })
+  async getAllActiveSessions() {
+    return this.sharingService.getAllActiveSessions();
+  }
 }
