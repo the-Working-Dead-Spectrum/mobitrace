@@ -461,7 +461,7 @@ watch(() => sessionToken.value, async (newToken) => {
         </button>
       </div>
 
-      <!-- Session Info -->
+      <!-- Bus identity -->
       <div v-else-if="session" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
         <div class="flex items-center gap-gutter-md">
           <span class="inline-flex items-center justify-center min-w-[48px] h-11 px-gutter-sm rounded bg-primary text-on-primary font-mono text-mono-md tabular-nums">
@@ -471,39 +471,6 @@ watch(() => sessionToken.value, async (newToken) => {
             <h2 class="font-title text-title-md text-on-surface">{{ session.line?.code }} - {{ session.line?.name }}</h2>
             <p class="font-body text-body-sm text-on-surface/80">Contribué par: {{ session.contributorName || 'Anonyme' }}</p>
           </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-gutter-md">
-          <div class="bg-background rounded p-gutter-sm">
-            <p class="font-label text-label-xs text-on-surface/60 uppercase">Statut</p>
-            <p class="font-title text-title-sm text-on-surface" :class="{
-              'text-success': session.status === 'ACTIVE',
-              'text-warning': session.status === 'SUSPECTED_END',
-              'text-error': session.status === 'STOPPED'
-            }">
-              {{ session.status }}
-            </p>
-          </div>
-          <div class="bg-background rounded p-gutter-sm">
-            <p class="font-label text-label-xs text-on-surface/60 uppercase">Début</p>
-            <p class="font-title text-title-sm text-on-surface">{{ formatDate(session.startedAt) }}</p>
-          </div>
-          <div v-if="session.endedAt" class="bg-background rounded p-gutter-sm">
-            <p class="font-label text-label-xs text-on-surface/60 uppercase">Fin</p>
-            <p class="font-title text-title-sm text-on-surface">{{ formatDate(session.endedAt) }}</p>
-          </div>
-          <div class="bg-background rounded p-gutter-sm">
-            <p class="font-label text-label-xs text-on-surface/60 uppercase">Positions</p>
-            <p class="font-title text-title-sm text-on-surface">{{ session.totalPositions || 0 }}</p>
-          </div>
-        </div>
-
-        <!-- WebSocket connection status -->
-        <div class="flex items-center justify-center gap-gutter-sm pt-gutter-xs">
-          <span class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full font-label" :class="isConnected ? 'bg-success text-on-success' : 'bg-background text-on-background'">
-            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">{{ isConnected ? 'sensors' : 'sensors_off' }}</span>
-            <span class="font-label text-label-sm">{{ isConnected ? 'Temps réel' : 'Hors ligne' }}</span>
-          </span>
         </div>
       </div>
 
