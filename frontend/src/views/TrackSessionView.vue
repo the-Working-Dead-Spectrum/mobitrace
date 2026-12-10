@@ -18,6 +18,7 @@ const loading = ref(true);
 const error = ref<string | null>(null);
 const userLocation = ref<GeolocationPosition | null>(null);
 const userLocationError = ref<string | null>(null);
+const trafficFactor = ref<1 | 1.5 | 2>(1.5); // 1: fluide, 1.5: normal, 2: dense
 
 // Map state
 const mapRef = ref<HTMLElement | null>(null);
@@ -181,28 +182,65 @@ function updateMarkers() {
 }
 
 // Get bus position from session
-function getBusPosition(): { latitude: number; longitude: number } | null {
+function getBusPosition(): { latitude: number; longitude: number; speed?: number } | null {
   if (!session.value) return null;
-  
+
   // Try positions array first
   if (session.value.positions && session.value.positions.length > 0) {
     const lastPos = session.value.positions[0];
-    return { 
-      latitude: lastPos.latitude, 
-      longitude: lastPos.longitude 
+    return {
+      latitude: lastPos.latitude,
+      longitude: lastPos.longitude,
+      speed: lastPos.speed,
     };
   }
-  
+
   // Fallback to lastLatitude/lastLongitude
   if (session.value.lastLatitude && session.value.lastLongitude) {
-    return { 
-      latitude: session.value.lastLatitude, 
-      longitude: session.value.lastLongitude 
+    return {
+      latitude: session.value.lastLatitude,
+      longitude: session.value.lastLongitude,
     };
   }
-  
+
   return null;
 }
+
+// Haversine distance in meters
+function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// Distance between bus and user in meters
+const busToUserDistance = computed(() => {
+  if (!userLocation.value) return null;
+  const busPos = getBusPosition();
+  if (!busPos) return null;
+  return haversineDistance(
+    userLocation.value.coords.latitude,
+    userLocation.value.coords.longitude,
+    busPos.latitude,
+    busPos.longitude,
+  );
+});
+
+// Estimated time of arrival in minutes
+const busEtaMinutes = computed(() => {
+  if (!busToUserDistance.value) return null;
+  const busPos = getBusPosition();
+  const speedKmh = busPos?.speed ?? 25; // default 25 km/h city speed
+  if (!speedKmh || speedKmh <= 0) return null;
+  // Effective speed reduced by traffic factor
+  const effectiveSpeedKmh = speedKmh / trafficFactor.value;
+  const distanceKm = busToUserDistance.value / 1000;
+  return (distanceKm / effectiveSpeedKmh) * 60;
+});
 
 // Fit map to show both positions
 function fitToPositions() {
@@ -466,6 +504,33 @@ watch(() => sessionToken.value, async (newToken) => {
             <span class="material-symbols-outlined text-[14px]" aria-hidden="true">{{ isConnected ? 'sensors' : 'sensors_off' }}</span>
             <span class="font-label text-label-sm">{{ isConnected ? 'Temps réel' : 'Hors ligne' }}</span>
           </span>
+        </div>
+      </div>
+
+      <!-- Distance & ETA -->
+      <div v-if="userLocation.value && busToUserDistance !== null" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <h3 class="font-title text-title-md text-on-surface">Distance &amp; arrivée estimée</h3>
+        <div class="grid grid-cols-2 gap-gutter-md">
+          <div class="bg-background rounded p-gutter-sm">
+            <p class="font-label text-label-xs text-on-surface/60 uppercase">Distance</p>
+            <p class="font-title text-title-sm text-on-surface tabular-nums">
+              {{ (busToUserDistance / 1000).toFixed(1) }} km
+            </p>
+          </div>
+          <div class="bg-background rounded p-gutter-sm">
+            <p class="font-label text-label-xs text-on-surface/60 uppercase">Arrivée estimée</p>
+            <p class="font-title text-title-sm text-on-surface tabular-nums">
+              {{ busEtaMinutes !== null ? Math.round(busEtaMinutes) : '--' }} min
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <span class="font-label text-label-sm text-on-surface/80">Densité routière :</span>
+          <select v-model="trafficFactor" class="bg-background text-on-surface rounded border border-outline/20 px-gutter-sm py-gutter-xs font-label text-label-sm focus:outline-none">
+            <option :value="1">Fluide</option>
+            <option :value="1.5">Normal</option>
+            <option :value="2">Dense</option>
+          </select>
         </div>
       </div>
 
