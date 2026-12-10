@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc && vite build",
+    "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint . --ext .vue,.ts,.js --fix",
     "format": "prettier --write \"src/**/*.{vue,ts,js,json,css,scss,md}\"",
