@@ -56,6 +56,12 @@ export class SharingController {
     return this.sharingService.stopSession(id, data);
   }
 
+  @Post('sessions/stop-all')
+  @ApiOperation({ summary: 'Stop all active sharing sessions (admin)' })
+  async stopAllSessions() {
+    return this.sharingService.stopAllActiveSessions();
+  }
+
   @Get('sessions/:id/stats')
   @ApiOperation({ summary: 'Get session statistics' })
   @ApiParam({ name: 'id', description: 'Session UUID' })

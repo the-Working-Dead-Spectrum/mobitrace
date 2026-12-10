@@ -401,6 +401,45 @@ export class SharingService {
     return session;
   }
 
+  // Stop all active sharing sessions
+  async stopAllActiveSessions() {
+    const result = await this.prisma.sharingSession.updateMany({
+      where: {
+        status: { in: [SharingStatus.ACTIVE, SharingStatus.SUSPECTED_END] },
+      },
+      data: {
+        status: SharingStatus.STOPPED,
+        endedAt: new Date(),
+      },
+    });
+
+    // Notify via queue for each stopped session (best effort)
+    try {
+      const stoppedSessions = await this.prisma.sharingSession.findMany({
+        where: {
+          status: SharingStatus.STOPPED,
+          endedAt: { gte: new Date(Date.now() - 5000) },
+        },
+      });
+      for (const session of stoppedSessions) {
+        try {
+          await this.queue.addNotificationJob({
+            type: 'session_stopped',
+            sessionId: session.id,
+            sessionToken: session.sessionToken,
+            data: { reason: 'All sessions stopped by admin' },
+          });
+        } catch {
+          // Queue unavailable
+        }
+      }
+    } catch {
+      // Best effort
+    }
+
+    return result;
+  }
+
   // Get active sessions for a line
   async getActiveSessions(lineId: string) {
     return this.prisma.sharingSession.findMany({
