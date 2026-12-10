@@ -70,8 +70,8 @@ export class LinesService {
       data: {
         ...data,
         lineId,
-        geometry: data.geometry as any,
-      },
+        geometry: (data as any).geometry,
+      } as any,
     });
   }
 
@@ -85,7 +85,7 @@ export class LinesService {
   async updateRoute(id: string, data: Partial<CreateRouteDto>) {
     return this.prisma.route.update({
       where: { id },
-      data: data.geometry ? { ...data, geometry: data.geometry as any } : data,
+      data: (data.geometry ? { ...data, geometry: (data as any).geometry } : data) as any,
     });
   }
 
@@ -95,8 +95,8 @@ export class LinesService {
       data: {
         ...data,
         routeId,
-        geometry: data.geometry as any,
-      },
+        geometry: (data as any).geometry,
+      } as any,
     });
   }
 
@@ -121,7 +121,7 @@ export class LinesService {
       type: 'FeatureCollection',
       features: line.routes.map((route) => ({
         type: 'Feature',
-        geometry: route.geometry,
+        geometry: (route as any).geometry,
         properties: {
           lineId: line.id,
           lineCode: line.code,

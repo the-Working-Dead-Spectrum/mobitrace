@@ -54,8 +54,8 @@ export class TripMonitoringService {
     const recentPositions = await this.getRecentPositions(sessionId, 10);
     const context: TripContext = {
       sessionId,
-      routeId: session.routeId,
-      vehicleId: session.vehicleId,
+      routeId: session.routeId ?? undefined,
+      vehicleId: session.vehicleId ?? undefined,
       positions: [...recentPositions, position],
     };
 
@@ -83,7 +83,7 @@ export class TripMonitoringService {
 
     // Geometry is Unsupported("geometry(Point, 4326)") in Prisma schema,
     // so it may not be available. Skip terminus check if coordinates missing.
-    const coords = terminus.geometry as any;
+    const coords = (terminus as any).geometry;
     if (!coords || !coords.coordinates || coords.coordinates.length < 2) return;
 
     const distance = this.haversineDistance(

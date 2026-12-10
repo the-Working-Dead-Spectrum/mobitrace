@@ -6,7 +6,7 @@ import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { CreateSharingSessionDto, SharePositionDto, StopSharingDto, SharingStatus, DestinationType } from '../../common/validators/dto';
 import { VehiclesService } from '../vehicles/vehicles.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { v4 as uuidv4 } from 'crypto';
+import { randomUUID } from 'crypto';
 
 @Injectable()
 export class SharingService {
@@ -66,15 +66,15 @@ export class SharingService {
       sessionId: session.id,
       sessionToken: session.sessionToken,
       lineId: session.lineId,
-      vehicleId: session.vehicleId,
-      routeId: session.routeId,
-      direction: session.direction,
-      destinationType: session.destinationType,
-      alightingStopId: session.alightingStopId,
-      alightingStopName: session.alightingStopName,
+      vehicleId: session.vehicleId ?? undefined,
+      routeId: session.routeId ?? undefined,
+      direction: session.direction ?? undefined,
+      destinationType: session.destinationType ?? undefined,
+      alightingStopId: session.alightingStopId ?? undefined,
+      alightingStopName: session.alightingStopName ?? undefined,
       status: session.status,
-      contributorId: session.contributorId,
-      contributorName: session.contributorName,
+      contributorId: session.contributorId ?? undefined,
+      contributorName: session.contributorName ?? undefined,
       totalPositions: 0,
     };
     try {
@@ -254,7 +254,7 @@ export class SharingService {
     try {
       await this.queue.addPositionJob({
         sessionId,
-        vehicleId: session.vehicleId,
+        vehicleId: session.vehicleId ?? undefined,
         lineId: session.lineId,
         latitude: data.latitude,
         longitude: data.longitude,
@@ -399,18 +399,6 @@ export class SharingService {
     }
 
     return session;
-    if (cached) {
-      cached.status = SharingStatus.SUSPECTED_END;
-      await this.redis.setSharingSession(sessionId, cached);
-    }
-
-    await this.queue.addNotificationJob({
-      type: 'trip_end_suspected',
-      sessionId,
-      sessionToken: session.sessionToken,
-    });
-
-    return session;
   }
 
   // Get active sessions for a line
@@ -442,8 +430,8 @@ export class SharingService {
 
     const totalDistance = this.calculateDistance(positions);
     const duration = session.endedAt 
-      ? session.endedAt.getTime() - session.startedAt?.getTime() 
-      : Date.now() - session.startedAt?.getTime();
+      ? session.endedAt.getTime() - (session.startedAt?.getTime() ?? 0) 
+      : Date.now() - (session.startedAt?.getTime() ?? 0);
 
     return {
       session,

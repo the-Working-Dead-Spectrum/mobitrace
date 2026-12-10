@@ -17,11 +17,13 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       throw new Error('Cannot clean database in production');
     }
     const models = Reflect.ownKeys(this).filter(
-      (key) => typeof key === 'string' && !key.startsWith('_') && !key.startsWith('$'),
+      (key): key is string => typeof key === 'string' && !key.startsWith('_') && !key.startsWith('$'),
     );
     for (const model of models) {
-      if (typeof this[model] === 'object' && this[model]?.deleteMany) {
-        await this[model].deleteMany();
+      const m = this as Record<string, unknown>;
+      const modelObj = m[model] as Record<string, unknown> | null;
+      if (modelObj !== null && typeof modelObj.deleteMany === 'function') {
+        await modelObj.deleteMany();
       }
     }
   }

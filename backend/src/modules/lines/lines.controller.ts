@@ -24,7 +24,7 @@ export class LinesController {
       features: lines.flatMap((line) =>
         line.routes.map((route) => ({
           type: 'Feature',
-          geometry: route.geometry,
+          geometry: (route as any).geometry,
           properties: {
             lineId: line.id,
             lineCode: line.code,

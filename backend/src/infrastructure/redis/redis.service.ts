@@ -72,13 +72,13 @@ export class RedisService extends Redis implements OnModuleInit, OnModuleDestroy
   }
 
   // Pub/Sub for real-time events
-  async publish(channel: string, message: unknown) {
-    await this.publish(channel, JSON.stringify(message));
+  async pubPublish(channel: string, message: unknown) {
+    return (this as any).publish(channel, JSON.stringify(message));
   }
 
-  async subscribe(channel: string, callback: (message: unknown) => void) {
+  async pubSubscribe(channel: string, callback: (message: unknown) => void) {
     const subscriber = this.duplicate();
-    await subscriber.subscribe(channel);
+    await (subscriber as any).subscribe(channel);
     subscriber.on('message', (ch, msg) => {
       if (ch === channel) {
         try {
@@ -114,6 +114,7 @@ export interface SharingSessionData {
   alightingStopId?: string;
   alightingStopName?: string;
   status: string;
+  consentGiven?: boolean;
   contributorId?: string;
   contributorName?: string;
   lastLatitude?: number;
