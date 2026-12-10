@@ -508,7 +508,7 @@ watch(() => sessionToken.value, async (newToken) => {
       </div>
 
       <!-- Distance & ETA -->
-      <div v-if="userLocation.value && busToUserDistance !== null" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      <div v-if="userLocation && busToUserDistance !== null" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
         <h3 class="font-title text-title-md text-on-surface">Distance &amp; arrivée estimée</h3>
         <div class="grid grid-cols-2 gap-gutter-md">
           <div class="bg-background rounded p-gutter-sm">
