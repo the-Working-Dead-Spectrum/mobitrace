@@ -26,20 +26,13 @@ const navItems = [
     icon: 'report_problem',
     filled: false,
   },
-  {
-    name: 'account',
-    path: '/profile',
-    label: 'Compte',
-    icon: 'person',
-    filled: false,
-  },
 ];
 
 const activePath = computed(() => route.path);
 </script>
 
 <template>
-  <nav aria-label="Navigation principale" class="sticky bottom-0 z-20 bg-surface border-t border-outline/15 px-gutter-sm py-gutter-xs grid grid-cols-4 items-center">
+  <nav aria-label="Navigation principale" class="sticky bottom-0 z-20 bg-surface border-t border-outline/15 px-gutter-sm py-gutter-xs grid grid-cols-3 items-center">
     <a
       v-for="item in navItems"
       :key="item.name"
