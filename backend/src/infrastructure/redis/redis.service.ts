@@ -110,6 +110,9 @@ export interface SharingSessionData {
   vehicleId?: string;
   routeId?: string;
   direction?: string;
+  destinationType?: string;
+  alightingStopId?: string;
+  alightingStopName?: string;
   status: string;
   contributorId?: string;
   contributorName?: string;

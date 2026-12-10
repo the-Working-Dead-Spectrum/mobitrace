@@ -3,12 +3,17 @@ import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export enum SharingStatus {
-  PENDING = 'PENDING',
-  ACTIVE = 'ACTIVE',
+  PENDING      = 'PENDING',
+  ACTIVE       = 'ACTIVE',
   SUSPECTED_END = 'SUSPECTED_END',
   TERMINUS_REACHED = 'TERMINUS_REACHED',
-  STOPPED = 'STOPPED',
-  EXPIRED = 'EXPIRED',
+  STOPPED      = 'STOPPED',
+  EXPIRED      = 'EXPIRED',
+}
+
+export enum DestinationType {
+  TERMINUS = 'terminus',
+  STOP = 'stop',
 }
 
 export enum VehicleType {
@@ -147,6 +152,21 @@ export class CreateSharingSessionDto {
   @IsEnum(['aller', 'retour'])
   direction?: 'aller' | 'retour';
 
+  @ApiPropertyOptional({ enum: DestinationType })
+  @IsOptional()
+  @IsEnum(DestinationType)
+  destinationType?: DestinationType;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  alightingStopId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  alightingStopName?: string;
+
   @ApiPropertyOptional({ example: 'John Doe' })
   @IsOptional()
   @IsString()
@@ -197,4 +217,14 @@ export class StopSharingDto {
   @IsOptional()
   @IsString()
   reason?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  alightingStopId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  alightingStopName?: string;
 }

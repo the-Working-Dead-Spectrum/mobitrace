@@ -51,7 +51,7 @@ model Route {
   lineId      String
   line        Line    @relation(fields: [lineId], references: [id], onDelete: Cascade)
   direction   String  // "aller" or "retour"
-  geometry    Unsupported("geometry(LineString, 4326)") // PostGIS LineString
+  geometry    Unsupported("geometry(LineString, 4326)")? // PostGIS LineString
   distance    Float   // Total distance in meters
   duration    Int     // Estimated duration in minutes
   isActive    Boolean @default(true)
@@ -73,7 +73,7 @@ model Stop {
   name        String
   code        String   // Stop code
   sequence    Int      // Order along the route
-  geometry    Unsupported("geometry(Point, 4326)") // PostGIS Point
+  geometry    Unsupported("geometry(Point, 4326)")? // PostGIS Point
   isTerminus  Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -143,6 +143,10 @@ model SharingSession {
   lastLongitude   Float?
   lastAccuracy    Float?
   totalPositions  Int           @default(0)
+  destinationType String?       // "terminus" or "stop"
+  alightingStopId String?       // Stop code if user declared a specific stop
+  alightingStopName String?     // Stop name for display
+  alightingAt     DateTime?     // When user declared the stop
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 

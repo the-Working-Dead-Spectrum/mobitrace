@@ -10,9 +10,22 @@ const sharingStore = useSharingStore();
 
 const token = computed(() => route.params.token as string);
 const isStopped = ref(false);
-const elapsedSeconds = ref(378); // 6 min 18 s
+const startTimeKey = computed(() => `share-start:${token.value}`);
+const elapsedSeconds = ref(0);
 
 let timer: ReturnType<typeof setInterval> | null = null;
+
+const destinationLabel = computed(() => {
+  const s = sharingStore.currentSession;
+  if (!s) return '';
+  if (s.destinationType === 'stop' && s.alightingStopName) {
+    return `Arrêt : ${s.alightingStopName}`;
+  }
+  if (s.destinationType === 'terminus') {
+    return `Terminus : ${s.line?.name || 'Ligne SOTRA'}`;
+  }
+  return '';
+});
 
 const elapsedFormatted = computed(() => {
   const mins = Math.floor(elapsedSeconds.value / 60);
@@ -20,11 +33,17 @@ const elapsedFormatted = computed(() => {
   return `${String(mins).padStart(2, '0')} min ${String(secs).padStart(2, '0')} s`;
 });
 
+function computeElapsed() {
+  const stored = localStorage.getItem(startTimeKey.value);
+  const start = stored ? parseInt(stored, 10) : Date.now();
+  if (!stored) localStorage.setItem(startTimeKey.value, String(start));
+  elapsedSeconds.value = Math.max(0, Math.floor((Date.now() - start) / 1000));
+}
+
 onMounted(async () => {
   if (token.value) {
     try {
       await sharingStore.loadSession(token.value);
-      // Auto-give consent if session is PENDING (consent was given in ShareView before starting)
       if (sharingStore.isPending) {
         await sharingStore.giveConsent();
       }
@@ -32,8 +51,9 @@ onMounted(async () => {
       console.error('Failed to load session:', err);
     }
   }
+  computeElapsed();
   timer = setInterval(() => {
-    if (!isStopped.value) elapsedSeconds.value++;
+    if (!isStopped.value) computeElapsed();
   }, 1000);
 });
 
@@ -44,7 +64,13 @@ onUnmounted(() => {
 
 async function stopSharing() {
   try {
-    await sharingStore.stopSession({ reason: 'User stopped' });
+    const session = sharingStore.currentSession;
+    const dto: any = { reason: 'User stopped' };
+    if (session?.destinationType === 'stop' && session?.alightingStopId) {
+      dto.alightingStopId = session.alightingStopId;
+      dto.alightingStopName = session.alightingStopName;
+    }
+    await sharingStore.stopSession(dto);
     isStopped.value = true;
   } catch (err) {
     console.error('Stop failed:', err);
@@ -113,7 +139,7 @@ async function copyTrackingLink() {
             </div>
             <div class="bg-background rounded px-gutter-md py-gutter-sm flex flex-col gap-0.5">
               <span class="font-label text-label-sm text-on-surface/70">Dernier envoi</span>
-              <span class="font-mono text-mono-md text-primary tabular-nums">il y a 8 s</span>
+              <span class="font-mono text-mono-md text-primary tabular-nums">En direct</span>
             </div>
           </div>
         </div>
@@ -132,6 +158,7 @@ async function copyTrackingLink() {
             <div class="flex flex-col gap-0.5">
               <h2 class="font-title text-title-md text-on-surface">{{ sharingStore.currentSession?.line?.name || 'Cocody · Plateau' }}</h2>
               <p class="font-body text-body-sm text-on-surface/80">Direction : {{ sharingStore.currentSession?.direction === 'retour' ? 'Retour' : 'Aller' }}</p>
+              <p v-if="destinationLabel" class="font-body text-body-sm text-on-surface/80">{{ destinationLabel }}</p>
             </div>
           </div>
 

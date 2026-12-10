@@ -3,7 +3,7 @@ import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { RedisService, SharingSessionData } from '../../infrastructure/redis/redis.service';
 import { QueueService, TripMonitoringJobData } from '../../infrastructure/queues/queue.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
-import { CreateSharingSessionDto, SharePositionDto, StopSharingDto, SharingStatus } from '../../common/validators/dto';
+import { CreateSharingSessionDto, SharePositionDto, StopSharingDto, SharingStatus, DestinationType } from '../../common/validators/dto';
 import { VehiclesService } from '../vehicles/vehicles.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { v4 as uuidv4 } from 'crypto';
@@ -47,9 +47,17 @@ export class SharingService {
         vehicleId: data.vehicleId,
         routeId: data.routeId,
         direction: data.direction,
+        destinationType: data.destinationType,
+        alightingStopId: data.alightingStopId,
+        alightingStopName: data.alightingStopName,
         contributorId,
         contributorName: data.contributorName,
         status: SharingStatus.PENDING,
+      },
+      include: {
+        line: true,
+        vehicle: true,
+        route: true,
       },
     });
 
@@ -61,6 +69,9 @@ export class SharingService {
       vehicleId: session.vehicleId,
       routeId: session.routeId,
       direction: session.direction,
+      destinationType: session.destinationType,
+      alightingStopId: session.alightingStopId,
+      alightingStopName: session.alightingStopName,
       status: session.status,
       contributorId: session.contributorId,
       contributorName: session.contributorName,
@@ -266,6 +277,9 @@ export class SharingService {
       data: {
         status: SharingStatus.STOPPED,
         endedAt: new Date(),
+        alightingStopId: data.alightingStopId,
+        alightingStopName: data.alightingStopName,
+        alightingAt: new Date(),
       },
     });
 

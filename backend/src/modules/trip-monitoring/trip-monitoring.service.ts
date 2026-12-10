@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
-import { SharingService, SharingStatus } from '../sharing/sharing.service';
+import { SharingService } from '../sharing/sharing.service';
+import { SharingStatus } from '../../common/validators/dto';
 import { QueueService } from '../../infrastructure/queues/queue.service';
 
 interface PositionData {
@@ -80,11 +81,16 @@ export class TripMonitoringService {
     });
     if (!terminus) return;
 
+    // Geometry is Unsupported("geometry(Point, 4326)") in Prisma schema,
+    // so it may not be available. Skip terminus check if coordinates missing.
+    const coords = terminus.geometry as any;
+    if (!coords || !coords.coordinates || coords.coordinates.length < 2) return;
+
     const distance = this.haversineDistance(
       context.positions[context.positions.length - 1].latitude,
       context.positions[context.positions.length - 1].longitude,
-      Number(terminus.geometry.coordinates[1]), // GeoJSON [lng, lat]
-      Number(terminus.geometry.coordinates[0]),
+      Number(coords.coordinates[1]), // GeoJSON [lng, lat]
+      Number(coords.coordinates[0]),
     );
 
     if (distance <= this.CONFIG.TERMINUS_PROXIMITY) {

@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { useMapStore } from '@/stores/map';
 import { useSharingStore } from '@/stores/sharing';
 import BottomNav from '@/components/layout/BottomNav.vue';
+import type { DestinationType } from '@/types/api';
 
 const router = useRouter();
 const mapStore = useMapStore();
@@ -11,9 +12,13 @@ const sharingStore = useSharingStore();
 
 const selectedLine = ref<string | null>(null);
 const selectedDirection = ref<'aller' | 'retour'>('aller');
+const destinationType = ref<DestinationType>('terminus');
+const alightingStopId = ref<string | null>(null);
+const alightingStopName = ref<string | null>(null);
 const consentGiven = ref(false);
 
 const searchQuery = ref('');
+const stopSearchQuery = ref('');
 
 const selectedLineData = computed(() => {
   if (!selectedLine.value) return null;
@@ -26,7 +31,7 @@ const selectedLineData = computed(() => {
   const getStartEnd = (route: any) => {
     const stops = route?.stops || [];
     const start = stops[0]?.name || 'Départ';
-    const terminus = stops.find((s: any) => s.isTerminus) || stops[stops.length - 1];
+    const terminus = [...stops].reverse().find((s: any) => s.isTerminus) || stops[stops.length - 1];
     const end = terminus?.name || 'Arrivée';
     return { start, end };
   };
@@ -62,6 +67,33 @@ const selectedLineCode = computed(() => selectedLineData.value?.code || '');
 const direction0 = computed(() => selectedLineData.value?.dirs[0] || '');
 const direction1 = computed(() => selectedLineData.value?.dirs[1] || '');
 
+const selectedRoute = computed(() => {
+  if (!selectedLine.value) return null;
+  const line = mapStore.lines.find((l) => l.id === selectedLine.value);
+  if (!line?.routes) return null;
+  return line.routes.find((r) => r.direction === selectedDirection.value);
+});
+
+const directionStops = computed(() => {
+  const route = selectedRoute.value;
+  if (!route?.stops) return [];
+  return [...route.stops].sort((a, b) => a.sequence - b.sequence);
+});
+
+const filteredStops = computed(() => {
+  const q = stopSearchQuery.value.trim().toLowerCase();
+  if (q.length === 0) return directionStops.value;
+  return directionStops.value.filter(
+    (s) => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q),
+  );
+});
+
+function selectStop(stop: any) {
+  alightingStopId.value = stop.code;
+  alightingStopName.value = stop.name;
+  stopSearchQuery.value = stop.name;
+}
+
 function filterLines() {
   // filteredLines is computed, searchQuery drives it
 }
@@ -84,8 +116,12 @@ async function startSharing() {
     const session = await sharingStore.startSession({
       lineId: selectedLine.value,
       vehicleId: undefined,
+      routeId: selectedRoute.value?.id,
       direction: selectedDirection.value,
       contributorName: undefined,
+      destinationType: destinationType.value,
+      alightingStopId: destinationType.value === 'stop' ? alightingStopId.value : undefined,
+      alightingStopName: destinationType.value === 'stop' ? alightingStopName.value : undefined,
     });
     router.push({ name: 'share-session', params: { token: session.sessionToken } });
   } catch (err) {
@@ -170,9 +206,46 @@ onMounted(() => {
         </div>
       </section>
 
-      <!-- Step 3: Consent (was 4) -->
+      <!-- Step 3: Destination Selection -->
+      <section v-if="selectedLine" aria-labelledby="step-dest-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
+        <div class="flex flex-col gap-0.5">
+          <h2 id="step-dest-heading" class="font-title text-title-md text-primary">3. Vous descendez où ?</h2>
+          <p class="font-body text-body-sm text-on-surface/80">Cela aide à détecter la fin de votre trajet.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-sm" role="radiogroup" aria-label="Type de destination">
+          <button type="button" @click="destinationType = 'terminus'" class="w-full text-left px-gutter-md py-gutter-sm min-h-[48px] rounded flex items-center justify-between gap-gutter-sm transition-colors duration-state-change ease-state-change" :class="destinationType === 'terminus' ? 'bg-primary text-on-primary border border-primary' : 'bg-background text-on-surface border border-outline/20 hover:border-secondary'">
+            <span class="font-label text-label-lg">Terminus</span>
+            <span class="material-symbols-outlined text-[20px]" :class="destinationType === 'terminus' ? '' : 'text-on-surface/60'" aria-hidden="true">{{ destinationType === 'terminus' ? 'radio_button_checked' : 'radio_button_unchecked' }}</span>
+          </button>
+          <button type="button" @click="destinationType = 'stop'" class="w-full text-left px-gutter-md py-gutter-sm min-h-[48px] rounded flex items-center justify-between gap-gutter-sm transition-colors duration-state-change ease-state-change" :class="destinationType === 'stop' ? 'bg-primary text-on-primary border border-primary' : 'bg-background text-on-surface border border-outline/20 hover:border-secondary'">
+            <span class="font-label text-label-lg">Un arrêt précis</span>
+            <span class="material-symbols-outlined text-[20px]" :class="destinationType === 'stop' ? '' : 'text-on-surface/60'" aria-hidden="true">{{ destinationType === 'stop' ? 'radio_button_checked' : 'radio_button_unchecked' }}</span>
+          </button>
+        </div>
+
+        <div v-if="destinationType === 'stop'" class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center bg-background text-on-surface rounded border border-outline/25 px-gutter-md min-h-[48px] gap-gutter-sm focus-within:border-secondary focus-within:ring-1 focus-within:ring-secondary">
+            <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">search</span>
+            <input v-model="stopSearchQuery" type="search" aria-label="Rechercher un arrêt" placeholder="Rechercher un arrêt…" class="w-full bg-transparent border-0 p-0 font-body text-body-md text-on-surface placeholder:text-on-surface/60 focus:ring-0">
+          </div>
+          <ul role="listbox" aria-label="Arrêts de la ligne" class="bg-surface text-on-surface rounded border border-outline/15 divide-y divide-outline/10 overflow-hidden max-h-[200px] overflow-y-auto">
+            <li v-for="stop in filteredStops" :key="stop.code" role="option" @click="selectStop(stop)" class="px-gutter-md py-gutter-sm flex items-center justify-between cursor-pointer hover:bg-background" :class="{ 'bg-background': alightingStopId === stop.code }">
+              <span class="font-body text-body-sm text-on-surface">{{ stop.name }}</span>
+              <span class="material-symbols-outlined text-[18px]" :class="alightingStopId === stop.code ? 'text-primary' : 'text-on-surface/60'" aria-hidden="true">{{ alightingStopId === stop.code ? 'radio_button_checked' : 'radio_button_unchecked' }}</span>
+            </li>
+            <li v-if="filteredStops.length === 0" class="px-gutter-md py-gutter-sm text-center text-on-surface/60">Aucun arrêt trouvé</li>
+          </ul>
+        </div>
+
+        <p v-if="destinationType === 'terminus'" class="font-body text-body-xs text-on-surface/60 text-center">
+          Le trajet ira jusqu'au terminus de la ligne sélectionnée.
+        </p>
+      </section>
+
+      <!-- Step 4: Consent (was 3) -->
       <section v-if="selectedLine" aria-labelledby="step-consent-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
-        <h2 id="step-consent-heading" class="font-title text-title-md text-primary">3. Consentement au partage</h2>
+        <h2 id="step-consent-heading" class="font-title text-title-md text-primary">4. Consentement au partage</h2>
         <p class="font-body text-body-sm text-on-surface/85 text-pretty">
           Votre position est partagée anonymement pendant le trajet pour aider les voyageurs à l'arrêt. Vous pouvez l'arrêter à tout moment.
         </p>

@@ -43,12 +43,6 @@ async function loadSession() {
     const response = await sharingApi.getByToken(sessionToken.value);
     const data = response.data.data || response.data;
     session.value = data;
-    
-    // If we have the session, initialize map
-    if (session.value && mapRef.value) {
-      initializeMap();
-      updateMarkers();
-    }
   } catch (err: any) {
     error.value = err.response?.data?.message || 'Session introuvable';
     console.error('Failed to load session:', err);
@@ -89,8 +83,8 @@ function initializeMap() {
   });
 
   mapInstance.value.addControl(new maplibregl.NavigationControl(), 'top-right');
-  
-  // Fit map to both positions if available
+  mapInstance.value.resize();
+
   if (session.value && userLocation.value) {
     fitToPositions();
   }
@@ -362,6 +356,12 @@ onMounted(async () => {
   
   // Load session
   await loadSession();
+
+  // Initialize map once loading is complete so dimensions are correct
+  if (mapRef.value && !mapInstance.value) {
+    initializeMap();
+  }
+  updateMarkers();
   
   // Start location watch
   startLocationWatch();
@@ -385,6 +385,10 @@ onUnmounted(() => {
 watch(() => sessionToken.value, async (newToken) => {
   if (newToken) {
     await loadSession();
+    if (mapRef.value && !mapInstance.value) {
+      initializeMap();
+    }
+    updateMarkers();
   }
 });
 </script>
@@ -466,7 +470,7 @@ watch(() => sessionToken.value, async (newToken) => {
       </div>
 
       <!-- Map -->
-      <div ref="mapRef" class="flex-1 w-full bg-background rounded-lg border border-outline/20 shadow-sm min-h-[300px]"></div>
+      <div ref="mapRef" class="w-full bg-background rounded-lg border border-outline/20 shadow-sm h-[400px]"></div>
 
       <!-- Location error -->
       <div v-if="userLocationError" class="bg-warning/10 text-warning text-body-sm px-gutter-md py-gutter-sm rounded border border-warning/30">

@@ -71,6 +71,8 @@ export type SharingStatus =
   | 'STOPPED' 
   | 'EXPIRED';
 
+export type DestinationType = 'terminus' | 'stop';
+
 export interface SharingSession extends BaseEntity {
   sessionToken: string;
   lineId: string;
@@ -95,6 +97,10 @@ export interface SharingSession extends BaseEntity {
   lastAccuracy?: number;
   totalPositions: number;
   positions?: SharedPosition[];
+  destinationType?: DestinationType;
+  alightingStopId?: string;
+  alightingStopName?: string;
+  alightingAt?: string;
 }
 
 export interface SharedPosition extends BaseEntity {
@@ -165,6 +171,9 @@ export interface CreateSharingSessionDto {
   routeId?: string;
   direction?: 'aller' | 'retour';
   contributorName?: string;
+  destinationType?: DestinationType;
+  alightingStopId?: string;
+  alightingStopName?: string;
 }
 
 export interface SharePositionDto {
@@ -179,6 +188,8 @@ export interface SharePositionDto {
 
 export interface StopSharingDto {
   reason?: string;
+  alightingStopId?: string;
+  alightingStopName?: string;
 }
 
 export interface SessionStats {
