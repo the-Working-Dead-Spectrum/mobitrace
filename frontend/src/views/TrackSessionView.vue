@@ -14,16 +14,17 @@ const { socket, connect, on, off, isConnected } = useSocket();
 
 // State
 const session = ref<SharingSession | null>(null);
+const activeLines = ref<any[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const userLocation = ref<GeolocationPosition | null>(null);
 const userLocationError = ref<string | null>(null);
-const trafficFactor = ref<1 | 1.5 | 2>(1.5); // 1: fluide, 1.5: normal, 2: dense
+const trafficFactor = ref<1 | 1.5 | 2>(1.5);
 
 // Map state
 const mapRef = ref<HTMLElement | null>(null);
 const mapInstance = ref<maplibregl.Map | null>(null);
-const busMarker = ref<maplibregl.Marker | null>(null);
+const busMarkers = ref<Map<string, maplibregl.Marker>>(new Map());
 const userMarker = ref<maplibregl.Marker | null>(null);
 
 // Watch ID for geolocation
@@ -31,22 +32,39 @@ let watchId: number | null = null;
 
 // Session token from route
 const sessionToken = computed(() => route.params.token as string);
+const isAggregatedMode = computed(() => !sessionToken.value);
 
-// Load session data
+// Load individual session data
 async function loadSession() {
   if (!sessionToken.value) return;
-  
+
   loading.value = true;
   error.value = null;
-  
+
   try {
-    // Use getByToken instead of getById since we have the token
     const response = await sharingApi.getByToken(sessionToken.value);
     const data = response.data.data || response.data;
     session.value = data;
   } catch (err: any) {
     error.value = err.response?.data?.message || 'Session introuvable';
     console.error('Failed to load session:', err);
+  } finally {
+    loading.value = false;
+  }
+}
+
+// Load active lines aggregated (tracking map without specific token)
+async function loadActiveLines() {
+  loading.value = true;
+  error.value = null;
+
+  try {
+    const response = await sharingApi.getActiveSessionsByLine();
+    const data = response.data.data || response.data;
+    activeLines.value = data;
+  } catch (err: any) {
+    error.value = err.response?.data?.message || 'Impossible de charger les bus actifs';
+    console.error('Failed to load active lines:', err);
   } finally {
     loading.value = false;
   }
@@ -79,16 +97,12 @@ function initializeMap() {
         },
       ],
     },
-    center: [-4.006, 5.348], // Abidjan center
+    center: [-4.006, 5.348],
     zoom: 13,
   });
 
   mapInstance.value.addControl(new maplibregl.NavigationControl(), 'top-right');
   mapInstance.value.resize();
-
-  if (session.value && userLocation.value) {
-    fitToPositions();
-  }
 }
 
 // Create marker for a position
@@ -104,88 +118,103 @@ function createMarker(position: { latitude: number; longitude: number }, color: 
   el.style.alignItems = 'center';
   el.style.justifyContent = 'center';
   el.style.cursor = 'pointer';
-  
+
   const iconEl = document.createElement('span');
   iconEl.className = 'material-symbols-outlined';
   iconEl.style.fontSize = '16px';
   iconEl.style.color = 'white';
   iconEl.textContent = icon;
   el.appendChild(iconEl);
-  
+
   el.title = label;
-  
+
   return new maplibregl.Marker({ element: el, anchor: 'center' });
 }
 
 // Update markers on map
 function updateMarkers() {
-  if (!mapInstance.value || !session.value) return;
+  if (!mapInstance.value) return;
 
-  // Remove existing markers
-  if (busMarker.value) {
-    busMarker.value.remove();
-    busMarker.value = null;
+  // Clear existing bus markers
+  busMarkers.value.forEach((m) => m.remove());
+  busMarkers.value.clear();
+
+  if (isAggregatedMode.value) {
+    // One marker per active line
+    activeLines.value.forEach((line) => {
+      if (line.latitude && line.longitude) {
+        const m = createMarker(
+          { latitude: line.latitude, longitude: line.longitude },
+          '#FF6B35',
+          'directions_bus',
+          `Ligne ${line.line?.code || line.lineId} ${line.direction === 'retour' ? 'Retour' : 'Aller'}`
+        );
+        m.setLngLat([line.longitude, line.latitude]);
+        const popupContent = `
+          <div style="min-width: 160px;">
+            <strong>Ligne ${line.line?.code || line.lineId}</strong><br>
+            ${line.line?.name || ''} · ${line.direction === 'retour' ? 'Retour' : 'Aller'}<br>
+            ${line.activePassengers} passager(s) actif(s)<br>
+            <span style="font-size: 12px; color: #666;">${line.lastPositionAt ? new Date(line.lastPositionAt).toLocaleTimeString('fr-FR') : '--'}</span>
+          </div>
+        `;
+        m.setPopup(new maplibregl.Popup({ offset: 25 }).setHTML(popupContent));
+        m.addTo(mapInstance.value);
+        busMarkers.value.set(line.lineId, m);
+      }
+    });
+  } else {
+    // Single session marker
+    if (session.value) {
+      const busPosition = getBusPosition();
+      if (busPosition) {
+        const m = createMarker(
+          busPosition,
+          '#FF6B35',
+          'directions_bus',
+          `Bus ${session.value.vehicle?.plateNumber || 'N/A'}`
+        );
+        m.setLngLat([busPosition.longitude, busPosition.latitude]);
+        const popupContent = `
+          <div style="min-width: 160px;">
+            <strong>Bus ${session.value.vehicle?.plateNumber || 'N/A'}</strong><br>
+            Ligne: ${session.value.line?.code || 'N/A'}<br>
+            Statut: ${session.value.status}
+          </div>
+        `;
+        m.setPopup(new maplibregl.Popup({ offset: 25 }).setHTML(popupContent));
+        m.addTo(mapInstance.value);
+        busMarkers.value.set('session', m);
+      }
+    }
   }
+
+  // User marker
   if (userMarker.value) {
     userMarker.value.remove();
     userMarker.value = null;
   }
-
-  // Get bus position (from last position or lastLatitude/lastLongitude)
-  const busPosition = getBusPosition();
-  if (busPosition) {
-    busMarker.value = createMarker(
-      busPosition,
-      '#FF6B35', // Orange for bus
-      'directions_bus',
-      `Bus ${session.value.vehicle?.plateNumber || 'N/A'}`
-    );
-    busMarker.value.setLngLat([busPosition.longitude, busPosition.latitude]);
-    
-    // Add popup
-    const popupContent = `
-      <div style="min-width: 150px;">
-        <strong>Bus ${session.value.vehicle?.plateNumber || 'N/A'}</strong><br>
-        Ligne: ${session.value.line?.code || 'N/A'}<br>
-        Statut: ${session.value.status}
-      </div>
-    `;
-    busMarker.value.setPopup(new maplibregl.Popup({ offset: 25 }).setHTML(popupContent));
-    busMarker.value.addTo(mapInstance.value);
-  }
-
-  // Get user position
   if (userLocation.value) {
-    userMarker.value = createMarker(
-      { 
-        latitude: userLocation.value.coords.latitude, 
-        longitude: userLocation.value.coords.longitude 
-      },
-      '#123C43', // Primary color for user
+    const m = createMarker(
+      { latitude: userLocation.value.coords.latitude, longitude: userLocation.value.coords.longitude },
+      '#123C43',
       'my_location',
       'Ma position'
     );
-    userMarker.value.setLngLat([
-      userLocation.value.coords.longitude,
-      userLocation.value.coords.latitude
-    ]);
-    
-    userMarker.value.setPopup(new maplibregl.Popup({ offset: 25 }).setHTML(
-      '<div style="min-width: 120px;"><strong>Ma position</strong><br>Précision: ' + 
-      (userLocation.value.coords.accuracy ? userLocation.value.coords.accuracy.toFixed(0) + 'm' : 'N/A') + '</div>'
-    ));
-    userMarker.value.addTo(mapInstance.value);
+    m.setLngLat([userLocation.value.coords.longitude, userLocation.value.coords.latitude]);
+    m.setPopup(new maplibregl.Popup({ offset: 25 }).setHTML('<div style="min-width: 120px;"><strong>Ma position</strong><br>Précision: ' + (userLocation.value.coords.accuracy ? userLocation.value.coords.accuracy.toFixed(0) + 'm' : 'N/A') + '</div>'));
+    m.addTo(mapInstance.value);
+    userMarker.value = m;
   }
 
-  // Fit map to show both positions
+  // Fit bounds to show all markers
   fitToPositions();
 }
 
-// Get bus position from session
+// Get bus position from session (individual mode)
 function getBusPosition(): { latitude: number; longitude: number; speed?: number } | null {
   if (!session.value) return null;
 
-  // Try positions array first
   if (session.value.positions && session.value.positions.length > 0) {
     const lastPos = session.value.positions[0];
     return {
@@ -195,7 +224,6 @@ function getBusPosition(): { latitude: number; longitude: number; speed?: number
     };
   }
 
-  // Fallback to lastLatitude/lastLongitude
   if (session.value.lastLatitude && session.value.lastLongitude) {
     return {
       latitude: session.value.lastLatitude,
@@ -217,7 +245,7 @@ function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-// Distance between bus and user in meters
+// Distance between bus and user in meters (individual mode)
 const busToUserDistance = computed(() => {
   if (!userLocation.value) return null;
   const busPos = getBusPosition();
@@ -230,49 +258,70 @@ const busToUserDistance = computed(() => {
   );
 });
 
-// Estimated time of arrival in minutes
+// Estimated time of arrival in minutes (individual mode)
 const busEtaMinutes = computed(() => {
   if (!busToUserDistance.value) return null;
   const busPos = getBusPosition();
-  const speedKmh = busPos?.speed ?? 25; // default 25 km/h city speed
+  const speedKmh = busPos?.speed ?? 25;
   if (!speedKmh || speedKmh <= 0) return null;
-  // Effective speed reduced by traffic factor
   const effectiveSpeedKmh = speedKmh / trafficFactor.value;
   const distanceKm = busToUserDistance.value / 1000;
   return (distanceKm / effectiveSpeedKmh) * 60;
 });
 
-// Fit map to show both positions
+// Distance and ETA for a specific line (aggregated mode)
+function lineDistance(line: any): number | null {
+  if (!userLocation.value || !line.latitude || !line.longitude) return null;
+  return haversineDistance(
+    userLocation.value.coords.latitude,
+    userLocation.value.coords.longitude,
+    line.latitude,
+    line.longitude,
+  );
+}
+
+function lineEtaMinutes(line: any): number | null {
+  const dist = lineDistance(line);
+  if (!dist) return null;
+  const speedKmh = 25;
+  const effectiveSpeedKmh = speedKmh / trafficFactor.value;
+  const distanceKm = dist / 1000;
+  return (distanceKm / effectiveSpeedKmh) * 60;
+}
+
+// Fit map to show all positions
 function fitToPositions() {
   if (!mapInstance.value) return;
-  
+
   const bounds = new maplibregl.LngLatBounds();
-  
-  // Add bus position
-  const busPos = getBusPosition();
-  if (busPos) {
-    bounds.extend([busPos.longitude, busPos.latitude]);
+
+  if (isAggregatedMode.value) {
+    activeLines.value.forEach((line) => {
+      if (line.latitude && line.longitude) {
+        bounds.extend([line.longitude, line.latitude]);
+      }
+    });
+  } else {
+    const busPos = getBusPosition();
+    if (busPos) {
+      bounds.extend([busPos.longitude, busPos.latitude]);
+    }
   }
-  
-  // Add user position
+
   if (userLocation.value) {
     bounds.extend([
       userLocation.value.coords.longitude,
-      userLocation.value.coords.latitude
+      userLocation.value.coords.latitude,
     ]);
   }
-  
-  // If we have positions, fit bounds
+
   if (!bounds.isEmpty()) {
     mapInstance.value.fitBounds(bounds, { padding: 50, duration: 1000 });
   }
 }
-
-// Update bus position from WebSocket
 function updateBusPosition(position: { latitude: number; longitude: number; speed?: number; heading?: number }) {
   if (!session.value) return;
-  
-  // Update session data
+
   if (session.value.positions && session.value.positions.length > 0) {
     session.value.positions[0] = {
       ...session.value.positions[0],
@@ -280,21 +329,20 @@ function updateBusPosition(position: { latitude: number; longitude: number; spee
       longitude: position.longitude,
       speed: position.speed,
       heading: position.heading,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     };
   } else {
     session.value.lastLatitude = position.latitude;
     session.value.lastLongitude = position.longitude;
   }
-  
+
   updateMarkers();
 }
 
 // Setup WebSocket listeners
 function setupWebSocketListeners() {
   if (!session.value) return;
-  
-  // Listen for position updates on this session's line
+
   const lineId = session.value.lineId;
   if (lineId) {
     on('bus.position.updated', (data: any) => {
@@ -303,16 +351,14 @@ function setupWebSocketListeners() {
           latitude: data.latitude,
           longitude: data.longitude,
           speed: data.speed,
-          heading: data.heading
+          heading: data.heading,
         });
       }
     });
   }
-  
-  // Listen for session updates
+
   on('sharing.session.stopped', (data: any) => {
     if (data.sessionId === session.value?.id || data.id === session.value?.id) {
-      // Session stopped, go back
       router.push('/line-tracking');
     }
   });
@@ -389,22 +435,20 @@ function formatDate(dateStr: string | undefined): string {
 
 // Lifecycle
 onMounted(async () => {
-  // Connect to WebSocket (no token needed for public sessions)
   connect('');
-  
-  // Load session
-  await loadSession();
 
-  // Initialize map once loading is complete so dimensions are correct
+  if (sessionToken.value) {
+    await loadSession();
+  } else {
+    await loadActiveLines();
+  }
+
   if (mapRef.value && !mapInstance.value) {
     initializeMap();
   }
   updateMarkers();
-  
-  // Start location watch
+
   startLocationWatch();
-  
-  // Setup WebSocket listeners
   setupWebSocketListeners();
 });
 
@@ -412,22 +456,23 @@ onUnmounted(() => {
   stopLocationWatch();
   off('bus.position.updated');
   off('sharing.session.stopped');
-  
+
   if (mapInstance.value) {
     mapInstance.value.remove();
     mapInstance.value = null;
   }
 });
 
-// Watch for route changes (if sessionToken changes)
 watch(() => sessionToken.value, async (newToken) => {
   if (newToken) {
     await loadSession();
-    if (mapRef.value && !mapInstance.value) {
-      initializeMap();
-    }
-    updateMarkers();
+  } else {
+    await loadActiveLines();
   }
+  if (mapRef.value && !mapInstance.value) {
+    initializeMap();
+  }
+  updateMarkers();
 });
 </script>
 
@@ -439,8 +484,8 @@ watch(() => sessionToken.value, async (newToken) => {
         <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
       </button>
       <div class="flex flex-col">
-        <h1 class="font-headline text-headline-md text-on-primary leading-tight">Suivi en direct</h1>
-        <span class="font-label text-label-sm text-on-primary/80">Position du bus</span>
+        <h1 class="font-headline text-headline-md text-on-primary leading-tight">{{ isAggregatedMode.value ? 'Bus en direct' : 'Suivi en direct' }}</h1>
+        <span class="font-label text-label-sm text-on-primary/80">{{ isAggregatedMode.value ? 'Position des bus SOTRA' : 'Position du bus' }}</span>
       </div>
     </header>
 
@@ -449,7 +494,7 @@ watch(() => sessionToken.value, async (newToken) => {
       <!-- Loading state -->
       <div v-if="loading" class="flex-1 flex flex-col items-center justify-center py-gutter-xl">
         <span class="material-symbols-outlined text-[48px] text-primary animate-spin" aria-hidden="true">sync</span>
-        <p class="font-body text-body-md text-on-surface/80 mt-gutter-sm">Chargement de la session...</p>
+        <p class="font-body text-body-md text-on-surface/80 mt-gutter-sm">Chargement...</p>
       </div>
 
       <!-- Error state -->
@@ -461,8 +506,8 @@ watch(() => sessionToken.value, async (newToken) => {
         </button>
       </div>
 
-      <!-- Bus identity -->
-      <div v-else-if="session" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      <!-- Individual session -->
+      <div v-else-if="!isAggregatedMode.value && session" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
         <div class="flex items-center gap-gutter-md">
           <span class="inline-flex items-center justify-center min-w-[48px] h-11 px-gutter-sm rounded bg-primary text-on-primary font-mono text-mono-md tabular-nums">
             {{ session.vehicle?.plateNumber || 'N/A' }}
@@ -472,33 +517,57 @@ watch(() => sessionToken.value, async (newToken) => {
             <p class="font-body text-body-sm text-on-surface/80">Contribué par: {{ session.contributorName || 'Anonyme' }}</p>
           </div>
         </div>
+
+        <!-- Distance & ETA -->
+        <div v-if="userLocation && busToUserDistance !== null" class="bg-background text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <h3 class="font-title text-title-md text-on-surface">Distance &amp; arrivée estimée</h3>
+          <div class="grid grid-cols-2 gap-gutter-md">
+            <div class="bg-background rounded p-gutter-sm">
+              <p class="font-label text-label-xs text-on-surface/60 uppercase">Distance</p>
+              <p class="font-title text-title-sm text-on-surface tabular-nums">
+                {{ (busToUserDistance / 1000).toFixed(1) }} km
+              </p>
+            </div>
+            <div class="bg-background rounded p-gutter-sm">
+              <p class="font-label text-label-xs text-on-surface/60 uppercase">Arrivée estimée</p>
+              <p class="font-title text-title-sm text-on-surface tabular-nums">
+                {{ busEtaMinutes !== null ? Math.round(busEtaMinutes) : '--' }} min
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <span class="font-label text-label-sm text-on-surface/80">Densité routière :</span>
+            <select v-model="trafficFactor" class="bg-background text-on-surface rounded border border-outline/20 px-gutter-sm py-gutter-xs font-label text-label-sm focus:outline-none">
+              <option :value="1">Fluide</option>
+              <option :value="1.5">Normal</option>
+              <option :value="2">Dense</option>
+            </select>
+          </div>
+        </div>
       </div>
 
-      <!-- Distance & ETA -->
-      <div v-if="userLocation && busToUserDistance !== null" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-        <h3 class="font-title text-title-md text-on-surface">Distance &amp; arrivée estimée</h3>
-        <div class="grid grid-cols-2 gap-gutter-md">
-          <div class="bg-background rounded p-gutter-sm">
-            <p class="font-label text-label-xs text-on-surface/60 uppercase">Distance</p>
-            <p class="font-title text-title-sm text-on-surface tabular-nums">
-              {{ (busToUserDistance / 1000).toFixed(1) }} km
-            </p>
-          </div>
-          <div class="bg-background rounded p-gutter-sm">
-            <p class="font-label text-label-xs text-on-surface/60 uppercase">Arrivée estimée</p>
-            <p class="font-title text-title-sm text-on-surface tabular-nums">
-              {{ busEtaMinutes !== null ? Math.round(busEtaMinutes) : '--' }} min
-            </p>
+      <!-- Aggregated lines -->
+      <div v-else-if="isAggregatedMode.value && activeLines.length > 0" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <h3 class="font-title text-title-md text-on-surface">Bus actifs</h3>
+        <div class="flex flex-col gap-gutter-sm">
+          <div v-for="line in activeLines" :key="line.lineId" class="bg-background text-on-surface rounded p-gutter-md flex items-center justify-between gap-gutter-sm hover:bg-surface/30 transition-colors">
+            <div class="flex flex-col">
+              <h4 class="font-title text-title-sm text-on-surface">Ligne {{ line.line?.code || line.lineId }}</h4>
+              <p class="font-body text-body-xs text-on-surface/70">{{ line.line?.name || '' }} · {{ line.direction === 'retour' ? 'Retour' : 'Aller' }}</p>
+              <p class="font-label text-label-xs text-on-surface/50">{{ line.activePassengers }} passager(s) actif(s)</p>
+            </div>
+            <div class="flex flex-col items-end">
+              <p v-if="userLocation && line.latitude && line.longitude" class="font-title text-title-sm text-on-surface tabular-nums">{{ (lineDistance(line) / 1000).toFixed(1) }} km</p>
+              <p v-if="userLocation && line.latitude && line.longitude" class="font-label text-label-xs text-on-surface/50">ETA {{ Math.round(lineEtaMinutes(line) || 0) }} min</p>
+            </div>
           </div>
         </div>
-        <div class="flex items-center gap-gutter-sm">
-          <span class="font-label text-label-sm text-on-surface/80">Densité routière :</span>
-          <select v-model="trafficFactor" class="bg-background text-on-surface rounded border border-outline/20 px-gutter-sm py-gutter-xs font-label text-label-sm focus:outline-none">
-            <option :value="1">Fluide</option>
-            <option :value="1.5">Normal</option>
-            <option :value="2">Dense</option>
-          </select>
-        </div>
+      </div>
+
+      <!-- Empty aggregated -->
+      <div v-else-if="isAggregatedMode.value" class="flex-1 flex flex-col items-center justify-center py-gutter-xl">
+        <span class="material-symbols-outlined text-[48px] text-on-surface/40" aria-hidden="true">directions_bus</span>
+        <p class="font-body text-body-md text-on-surface/60 mt-gutter-sm">Aucun bus en partage actuellement</p>
       </div>
 
       <!-- Map -->

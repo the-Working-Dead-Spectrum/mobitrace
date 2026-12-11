@@ -101,6 +101,46 @@ export class SharingService {
     return session;
   }
 
+  // Get active sessions aggregated by line/direction (one entry per active line)
+  async getActiveSessionsByLine() {
+    const sessions = await this.prisma.sharingSession.findMany({
+      where: {
+        status: SharingStatus.ACTIVE,
+      },
+      orderBy: { lastPositionAt: 'desc' },
+      include: {
+        line: true,
+      },
+    });
+
+    // Aggregate by lineId + direction: keep the most recent position per line
+    const aggregated = new Map<string, any>();
+    for (const session of sessions) {
+      const key = `${session.lineId}|${session.direction}`;
+      if (!aggregated.has(key)) {
+        aggregated.set(key, {
+          lineId: session.lineId,
+          line: session.line,
+          direction: session.direction,
+          latitude: session.lastLatitude,
+          longitude: session.lastLongitude,
+          lastPositionAt: session.lastPositionAt,
+          activePassengers: 0,
+        });
+      }
+      const entry = aggregated.get(key);
+      entry.activePassengers += 1;
+      // Keep the most recent position
+      if (session.lastPositionAt && (!entry.lastPositionAt || session.lastPositionAt > entry.lastPositionAt)) {
+        entry.latitude = session.lastLatitude;
+        entry.longitude = session.lastLongitude;
+        entry.lastPositionAt = session.lastPositionAt;
+      }
+    }
+
+    return Array.from(aggregated.values());
+  }
+
   // Get session by ID (internal)
   async getSessionById(id: string) {
     const session = await this.prisma.sharingSession.findUnique({

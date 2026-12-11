@@ -79,6 +79,7 @@ export const sharingApi = {
   getStats: (id: string) => api.get(`/sharing/sessions/${id}/stats`),
   getActiveByLine: (lineId: string) => api.get(`/sharing/lines/${lineId}/active`),
   getAllActive: () => api.get('/sharing/sessions/active'),
+  getActiveSessionsByLine: () => api.get('/sharing/sessions/active-by-line'),
 };
 
 export const authApi = {
