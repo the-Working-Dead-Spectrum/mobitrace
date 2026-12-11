@@ -138,7 +138,27 @@ export class SharingService {
       }
     }
 
-    return Array.from(aggregated.values());
+    return Array.from(aggregated.values()).map((entry) => {
+      const now = Date.now();
+      const lastPos = entry.lastPositionAt ? new Date(entry.lastPositionAt).getTime() : 0;
+      const ageMinutes = lastPos ? (now - lastPos) / 60000 : Infinity;
+
+      // Freshness (CDC §6)
+      let freshness: 'recent' | 'old' | 'expired' = 'expired';
+      if (ageMinutes < 5) freshness = 'recent';
+      else if (ageMinutes < 15) freshness = 'old';
+
+      // Reliability
+      let reliability: 'recoupe' | 'simple' = 'simple';
+      if (entry.activePassengers >= 2) reliability = 'recoupe';
+
+      return {
+        ...entry,
+        freshness,
+        reliability,
+        ageMinutes: Math.round(ageMinutes),
+      };
+    });
   }
 
   // Get session by ID (internal)

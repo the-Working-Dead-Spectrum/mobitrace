@@ -551,14 +551,35 @@ watch(() => sessionToken.value, async (newToken) => {
         <h3 class="font-title text-title-md text-on-surface">Bus actifs</h3>
         <div class="flex flex-col gap-gutter-sm">
           <div v-for="line in activeLines" :key="line.lineId" class="bg-background text-on-surface rounded p-gutter-md flex items-center justify-between gap-gutter-sm hover:bg-surface/30 transition-colors">
-            <div class="flex flex-col">
-              <h4 class="font-title text-title-sm text-on-surface">Ligne {{ line.line?.code || line.lineId }}</h4>
-              <p class="font-body text-body-xs text-on-surface/70">{{ line.line?.name || '' }} · {{ line.direction === 'retour' ? 'Retour' : 'Aller' }}</p>
+            <div class="flex flex-col min-w-0">
+              <h4 class="font-title text-title-sm text-on-surface truncate">Ligne {{ line.line?.code || line.lineId }}</h4>
+              <p class="font-body text-body-xs text-on-surface/70 truncate">{{ line.line?.name || '' }} · {{ line.direction === 'retour' ? 'Retour' : 'Aller' }}</p>
               <p class="font-label text-label-xs text-on-surface/50">{{ line.activePassengers }} passager(s) actif(s)</p>
             </div>
-            <div class="flex flex-col items-end">
-              <p v-if="userLocation && line.latitude && line.longitude" class="font-title text-title-sm text-on-surface tabular-nums">{{ (lineDistance(line) / 1000).toFixed(1) }} km</p>
-              <p v-if="userLocation && line.latitude && line.longitude" class="font-label text-label-xs text-on-surface/50">ETA {{ Math.round(lineEtaMinutes(line) || 0) }} min</p>
+            <div class="flex flex-col items-end gap-xs">
+              <!-- Fiabilité -->
+              <span v-if="line.reliability === 'recoupe'" class="inline-flex items-center gap-1 px-gutter-xs py-1 rounded-full bg-success text-on-success font-mono text-mono-sm">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">verified</span>
+                <span>Recoupé</span>
+              </span>
+              <!-- Fraîcheur -->
+              <span v-if="line.freshness === 'recent'" class="inline-flex items-center gap-1 px-gutter-xs py-1 rounded-full bg-success text-on-success font-mono text-mono-sm">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">schedule</span>
+                <span>Récent</span>
+              </span>
+              <span v-else-if="line.freshness === 'old'" class="inline-flex items-center gap-1 px-gutter-xs py-1 rounded-full bg-warning text-on-warning font-mono text-mono-sm">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">history</span>
+                <span>Ancien</span>
+              </span>
+              <span v-else-if="line.freshness === 'expired'" class="inline-flex items-center gap-1 px-gutter-xs py-1 rounded-full bg-background text-on-background font-mono text-mono-sm border border-outline/20">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">error</span>
+                <span>Expiré</span>
+              </span>
+              <!-- Distance & ETA -->
+              <div v-if="userLocation && line.latitude && line.longitude" class="flex flex-col items-end">
+                <p class="font-title text-title-sm text-on-surface tabular-nums">{{ (lineDistance(line) / 1000).toFixed(1) }} km</p>
+                <p class="font-label text-label-xs text-on-surface/50">ETA {{ Math.round(lineEtaMinutes(line) || 0) }} min</p>
+              </div>
             </div>
           </div>
         </div>
