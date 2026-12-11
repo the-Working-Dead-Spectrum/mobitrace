@@ -27,7 +27,47 @@ const intent = ref<'wait' | 'board'>('wait');
 
 // Bus localisés récemment, agrégés par ligne + direction (cartes « Localisés à proximité »)
 const activeLines = ref<any[]>([]);
-const nearbyBuses = computed(() => activeLines.value.slice(0, 2));
+
+// Position de l'utilisateur (pour trier les bus les plus proches)
+const userCoords = computed(() => {
+  const loc = mapStore.userLocation;
+  if (!loc) return null;
+  return { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
+});
+
+// Haversine distance in meters
+function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function busDistanceTo(entry: any): number {
+  const u = userCoords.value;
+  if (!u || typeof entry.latitude !== 'number' || typeof entry.longitude !== 'number') {
+    return Number.POSITIVE_INFINITY;
+  }
+  return haversineDistance(u.latitude, u.longitude, entry.latitude, entry.longitude);
+}
+
+function distanceLabel(entry: any): string {
+  const d = busDistanceTo(entry);
+  if (!Number.isFinite(d)) return '';
+  return d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`;
+}
+
+// Les 2 bus les plus proches de l'utilisateur (rangée de cartes de la maquette Option B)
+const nearbyBuses = computed(() => {
+  const entries = [...activeLines.value];
+  if (userCoords.value) {
+    entries.sort((a, b) => busDistanceTo(a) - busDistanceTo(b));
+  }
+  return entries.slice(0, 2);
+});
 
 function switchIntent(mode: 'wait' | 'board') {
   intent.value = mode;
@@ -355,7 +395,7 @@ function updateSessionMarkers() {
               </span>
             </div>
             <p class="font-title text-title-md text-on-surface truncate">{{ bus.line?.name || 'Ligne SOTRA' }}</p>
-            <span class="font-mono text-mono-sm text-primary tabular-nums">{{ bus.direction === 'retour' ? 'Retour' : 'Aller' }} · {{ formatAge(bus) }}</span>
+            <span class="font-mono text-mono-sm text-primary tabular-nums">{{ bus.direction === 'retour' ? 'Retour' : 'Aller' }} · {{ formatAge(bus) }}<span v-if="distanceLabel(bus)"> · {{ distanceLabel(bus) }}</span></span>
           </router-link>
         </div>
 
