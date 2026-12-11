@@ -471,6 +471,137 @@ function getLocationErrorMessage(error: GeolocationPositionError): string {
   }
 }
 
+// --- Maquette suivi bus : fiabilité, âge, résumé ---
+// Entrée agrégée (ligne + direction) correspondant à la session individuelle
+const matchedAgg = computed(() => {
+  if (!session.value) return null;
+  return (
+    activeLines.value.find(
+      (l) => l.lineId === session.value?.lineId && l.direction === session.value?.direction
+    ) || null
+  );
+});
+
+const lastUpdateDate = computed<Date | null>(() => {
+  const raw =
+    matchedAgg.value?.lastPositionAt ||
+    session.value?.lastPositionAt ||
+    session.value?.positions?.[0]?.timestamp;
+  if (!raw) return null;
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? null : d;
+});
+
+const ageMinutesLocal = computed<number | null>(() => {
+  if (matchedAgg.value?.ageMinutes != null) return matchedAgg.value.ageMinutes;
+  if (!lastUpdateDate.value) return null;
+  return (Date.now() - lastUpdateDate.value.getTime()) / 60000;
+});
+
+// Fraîcheur locale (mêmes seuils que le backend : récent < 5 min, ancien 5-15, expiré > 15)
+const freshnessLocal = computed<string>(() => {
+  if (matchedAgg.value?.freshness) return matchedAgg.value.freshness;
+  const mins = ageMinutesLocal.value;
+  if (mins === null || !Number.isFinite(mins)) return '';
+  if (mins < 5) return 'recent';
+  if (mins <= 15) return 'old';
+  return 'expired';
+});
+
+const isRecoupe = computed(() => matchedAgg.value?.reliability === 'recoupe');
+
+function formatAgeText(mins: number | null): string {
+  if (mins === null || !Number.isFinite(mins)) return '';
+  if (mins < 1) return "à l'instant";
+  return `il y a ${Math.round(mins)} min`;
+}
+
+const agePillLabel = computed(() => formatAgeText(ageMinutesLocal.value));
+
+const lastUpdateLabel = computed(() => {
+  if (!lastUpdateDate.value) return '--';
+  const hhmm = lastUpdateDate.value.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const age = formatAgeText(ageMinutesLocal.value);
+  return age ? `${hhmm} (${age.replace('il y a ', '')})` : hhmm;
+});
+
+const reliabilityLabel = computed(() => {
+  if (isRecoupe.value) return `Recoupé (${matchedAgg.value?.activePassengers ?? 2} avis)`;
+  switch (freshnessLocal.value) {
+    case 'recent':
+      return 'Récent';
+    case 'old':
+      return 'Ancien';
+    case 'expired':
+      return 'Expiré';
+    default:
+      return 'À vérifier';
+  }
+});
+
+const terminusName = computed(() => routeStops.value[routeStops.value.length - 1]?.name || '');
+
+const busStopIndex = computed(() =>
+  nearestStopToBus.value
+    ? routeStops.value.findIndex((s) => s.code === nearestStopToBus.value?.code)
+    : -1
+);
+
+const userStopIndex = computed(() =>
+  nearestStopToUser.value
+    ? routeStops.value.findIndex((s) => s.code === nearestStopToUser.value?.code)
+    : -1
+);
+
+// Nombre d'arrêts restant entre le bus et l'arrêt de l'utilisateur (sens du parcours)
+const stopsAway = computed(() => {
+  if (busStopIndex.value < 0 || userStopIndex.value < 0) return null;
+  const diff = userStopIndex.value - busStopIndex.value;
+  return diff > 0 ? diff : null;
+});
+
+const approachLabel = computed(() => {
+  if (busStopIndex.value >= 0 && userStopIndex.value > busStopIndex.value) {
+    return `En approche vers ${nearestStopToUser.value?.name}`;
+  }
+  if (terminusName.value) return `Vers ${terminusName.value}`;
+  return session.value?.direction === 'retour' ? 'Direction retour' : 'Direction aller';
+});
+
+function stopLabel(stop: { code: string }, idx: number): string {
+  if (idx === routeStops.value.length - 1) return 'Terminus';
+  if (nearestStopToBus.value?.code === stop.code) return 'Bus ici';
+  if (nearestStopToUser.value?.code === stop.code) return 'Votre arrêt';
+  if (busStopIndex.value >= 0 && idx < busStopIndex.value) return 'Passé';
+  if (idx === 0) return 'Départ';
+  return '';
+}
+
+// Back to the line detail (mockup header), fallback to line tracking list
+function goBackToLine() {
+  if (session.value?.lineId) {
+    router.push(`/line/${session.value.lineId}`);
+  } else {
+    goBack();
+  }
+}
+
+// Mockup refresh button: reload session / active lines and route stops
+async function refreshStatus() {
+  if (sessionToken.value) {
+    await loadSession();
+    await loadRouteStops();
+  }
+  await loadActiveLines();
+  updateMarkers();
+  updateNearestStops();
+}
+
+// CTA « Je suis monté dans ce bus »
+function goShare() {
+  router.push('/share');
+}
+
 // Go back
 function goBack() {
   router.push('/line-tracking');
@@ -493,6 +624,7 @@ onMounted(async () => {
   if (sessionToken.value) {
     await loadSession();
     await loadRouteStops();
+    await loadActiveLines();
   } else {
     await loadActiveLines();
   }
@@ -521,6 +653,7 @@ watch(() => sessionToken.value, async (newToken) => {
   if (newToken) {
     await loadSession();
     await loadRouteStops();
+    await loadActiveLines();
   } else {
     await loadActiveLines();
   }
@@ -535,13 +668,27 @@ watch(() => sessionToken.value, async (newToken) => {
   <div class="min-h-screen w-full max-w-[390px] mx-auto bg-background flex flex-col">
     <!-- Header -->
     <header class="bg-primary text-on-primary px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
-      <button @click="goBack" aria-label="Retour aux sessions" class="inline-flex items-center justify-center w-10 h-10 rounded bg-primary text-on-primary border border-on-primary/20 hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
-        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
-      </button>
-      <div class="flex flex-col">
-        <h1 class="font-headline text-headline-md text-on-primary leading-tight">{{ isAggregatedMode.value ? 'Bus en direct' : 'Suivi en direct' }}</h1>
-        <span class="font-label text-label-sm text-on-primary/80">{{ isAggregatedMode.value ? 'Position des bus SOTRA' : 'Position du bus' }}</span>
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <button @click="!isAggregatedMode && session ? goBackToLine() : goBack()" :aria-label="!isAggregatedMode && session ? 'Retour à la fiche de la ligne' : 'Retour aux sessions'" class="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded bg-primary text-on-primary border border-on-primary/20 hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div v-if="!isAggregatedMode && session" class="flex items-center gap-gutter-sm min-w-0">
+          <span role="status" class="inline-flex items-center justify-center min-w-[40px] h-9 px-gutter-sm rounded bg-secondary text-on-secondary font-mono text-mono-md tabular-nums">
+            {{ session.line?.code || 'L?' }}
+          </span>
+          <div class="flex flex-col min-w-0">
+            <h1 class="font-headline text-headline-md text-on-primary leading-tight truncate">Ligne {{ session.line?.code || '' }}</h1>
+            <span class="font-label text-label-sm text-on-primary/80 truncate">{{ terminusName ? `Vers ${terminusName}` : (session.direction === 'retour' ? 'Direction retour' : 'Direction aller') }}</span>
+          </div>
+        </div>
+        <div v-else class="flex flex-col">
+          <h1 class="font-headline text-headline-md text-on-primary leading-tight">{{ isAggregatedMode ? 'Bus en direct' : 'Suivi en direct' }}</h1>
+          <span class="font-label text-label-sm text-on-primary/80">{{ isAggregatedMode ? 'Position des bus SOTRA' : 'Position du bus' }}</span>
+        </div>
       </div>
+      <button type="button" @click="refreshStatus" aria-label="Actualiser la position du bus" class="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded bg-primary text-on-primary border border-on-primary/20 hover:bg-secondary hover:text-on-secondary transition-colors duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">refresh</span>
+      </button>
     </header>
 
     <!-- Main Content -->
@@ -561,80 +708,129 @@ watch(() => sessionToken.value, async (newToken) => {
         </button>
       </div>
 
-      <!-- Individual session -->
-      <div v-else-if="!isAggregatedMode.value && session" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-        <div class="flex items-center gap-gutter-md">
-          <span class="inline-flex items-center justify-center min-w-[48px] h-11 px-gutter-sm rounded bg-primary text-on-primary font-mono text-mono-md tabular-nums">
-            {{ session.vehicle?.plateNumber || 'N/A' }}
+      <!-- Map (carte du parcours, badges fiabilité/âge en mode individuel) -->
+      <section aria-label="Position du bus sur le parcours" class="relative w-full rounded-lg border border-outline/20 bg-surface overflow-hidden shadow-sm">
+        <div v-if="!isAggregatedMode && session" class="absolute top-gutter-sm left-gutter-sm right-gutter-sm z-10 flex items-center justify-between gap-gutter-sm pointer-events-none">
+          <span v-if="isRecoupe" role="status" class="pointer-events-auto inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-success text-on-success font-label shadow-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>
+            <span class="font-label text-label-sm">Recoupé · {{ matchedAgg?.activePassengers ?? 2 }} voyageurs</span>
           </span>
-          <div class="flex-1 min-w-0">
-            <h2 class="font-title text-title-md text-on-surface">{{ session.line?.code }} - {{ session.line?.name }}</h2>
-            <p class="font-body text-body-sm text-on-surface/80">Contribué par: {{ session.contributorName || 'Anonyme' }}</p>
-          </div>
+          <span v-else-if="freshnessLocal === 'recent'" role="status" class="pointer-events-auto inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-success text-on-success font-label shadow-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
+            <span class="font-label text-label-sm">Récent</span>
+          </span>
+          <span v-else-if="freshnessLocal === 'old'" role="status" class="pointer-events-auto inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-warning text-on-warning font-label shadow-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">history</span>
+            <span class="font-label text-label-sm">Ancien</span>
+          </span>
+          <span v-else-if="freshnessLocal === 'expired'" role="status" class="pointer-events-auto inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-background text-on-background font-label border border-outline/20 shadow-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">error</span>
+            <span class="font-label text-label-sm">Expiré</span>
+          </span>
+          <span v-else role="status" class="pointer-events-auto inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-background text-on-background font-label border border-outline/20 shadow-sm">
+            <span class="font-label text-label-sm">À vérifier</span>
+          </span>
+          <span v-if="agePillLabel" class="pointer-events-auto inline-flex items-center gap-1 px-gutter-sm py-1 rounded bg-surface text-primary border border-outline/15 shadow-sm">
+            <span class="font-mono text-mono-sm tabular-nums">{{ agePillLabel }}</span>
+          </span>
         </div>
+        <div ref="mapRef" class="relative w-full h-[200px] bg-background"></div>
+      </section>
 
-        <!-- Distance & ETA -->
-        <div v-if="userLocation && busToUserDistance !== null" class="bg-background text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-          <h3 class="font-title text-title-md text-on-surface">Distance &amp; arrivée estimée</h3>
-          <div class="grid grid-cols-2 gap-gutter-md">
-            <div class="bg-background rounded p-gutter-sm">
-              <p class="font-label text-label-xs text-on-surface/60 uppercase">Distance</p>
-              <p class="font-title text-title-sm text-on-surface tabular-nums">
-                {{ (busToUserDistance / 1000).toFixed(1) }} km
-              </p>
+      <!-- Location error -->
+      <div v-if="userLocationError" class="bg-warning/10 text-warning text-body-sm px-gutter-md py-gutter-sm rounded border border-warning/30">
+        <span class="material-symbols-outlined text-[16px] mr-1" aria-hidden="true">error</span>
+        {{ userLocationError }}
+      </div>
+
+      <!-- Individual session -->
+      <div v-if="!loading && !error && !isAggregatedMode && session" class="flex flex-col gap-gutter-md">
+        <!-- Résumé approche & fiabilité -->
+        <article class="w-full bg-surface text-on-surface rounded-lg border border-outline/15 shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span class="font-label text-label-sm text-primary uppercase">Position actuelle</span>
+              <h2 class="font-title text-title-md text-on-surface truncate">{{ nearestStopToBus ? `Près de ${nearestStopToBus.name}` : `${session.line?.code || ''} - ${session.line?.name || 'Ligne SOTRA'}` }}</h2>
+              <p class="font-body text-body-sm text-on-surface/80">{{ approachLabel }}</p>
             </div>
-            <div class="bg-background rounded p-gutter-sm">
-              <p class="font-label text-label-xs text-on-surface/60 uppercase">Arrivée estimée</p>
-              <p class="font-title text-title-sm text-on-surface tabular-nums">
-                {{ busEtaMinutes !== null ? Math.round(busEtaMinutes) : '--' }} min
-              </p>
+            <span v-if="stopsAway !== null" class="inline-flex items-center justify-center px-gutter-sm py-1 rounded bg-background text-primary border border-outline/15 shrink-0">
+              <span class="font-mono text-mono-md tabular-nums">{{ stopsAway }} arrêt{{ stopsAway > 1 ? 's' : '' }}</span>
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-gutter-sm pt-gutter-sm border-t border-outline/10">
+            <div class="bg-background rounded px-gutter-md py-gutter-sm flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-on-surface/70">Dernière mise à jour</span>
+              <span class="font-mono text-mono-md text-primary tabular-nums">{{ lastUpdateLabel }}</span>
+            </div>
+            <div class="bg-background rounded px-gutter-md py-gutter-sm flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-on-surface/75">Fiabilité</span>
+              <span class="font-label text-label-sm text-primary">{{ reliabilityLabel }}</span>
             </div>
           </div>
-          <div class="flex items-center gap-gutter-sm">
-            <span class="font-label text-label-sm text-on-surface/80">Densité routière :</span>
-            <select v-model="trafficFactor" class="bg-background text-on-surface rounded border border-outline/20 px-gutter-sm py-gutter-xs font-label text-label-sm focus:outline-none">
-              <option :value="1">Fluide</option>
-              <option :value="1.5">Normal</option>
-              <option :value="2">Dense</option>
-            </select>
-          </div>
-        </div>
 
-        <!-- Arrêts sur le parcours -->
-        <div v-if="routeStops.length > 0" class="bg-background text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm">
-          <h3 class="font-title text-title-md text-primary mb-gutter-md">Arrêts sur le parcours</h3>
+          <!-- Distance & ETA -->
+          <div v-if="userLocation && busToUserDistance !== null" class="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-outline/10">
+            <div class="grid grid-cols-2 gap-gutter-sm">
+              <div class="bg-background rounded px-gutter-md py-gutter-sm flex flex-col gap-0.5">
+                <span class="font-label text-label-sm text-on-surface/70">Distance</span>
+                <span class="font-mono text-mono-md text-primary tabular-nums">{{ (busToUserDistance / 1000).toFixed(1) }} km</span>
+              </div>
+              <div class="bg-background rounded px-gutter-md py-gutter-sm flex flex-col gap-0.5">
+                <span class="font-label text-label-sm text-on-surface/70">Arrivée estimée</span>
+                <span class="font-mono text-mono-md text-primary tabular-nums">{{ busEtaMinutes !== null ? Math.round(busEtaMinutes) : '--' }} min</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-label text-label-sm text-on-surface/80">Densité routière :</span>
+              <select v-model="trafficFactor" class="bg-background text-on-surface rounded border border-outline/20 px-gutter-sm py-gutter-xs font-label text-label-sm focus:outline-none">
+                <option :value="1">Fluide</option>
+                <option :value="1.5">Normal</option>
+                <option :value="2">Dense</option>
+              </select>
+            </div>
+          </div>
+        </article>
+
+        <!-- Avancée vers votre arrêt -->
+        <section v-if="routeStops.length > 0" aria-labelledby="progression-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-sm shadow-sm">
+          <h3 id="progression-heading" class="font-title text-title-md text-primary">Avancée vers votre arrêt</h3>
           <ol class="flex flex-col gap-gutter-xs border-l-2 border-primary/25 ml-gutter-sm pl-gutter-md">
             <li v-for="(stop, idx) in routeStops" :key="stop.code"
                 class="relative flex items-center justify-between gap-gutter-sm py-gutter-xs"
                 :class="{
-                  'bg-background rounded px-gutter-sm -ml-gutter-sm border border-secondary': nearestStopToUser?.code === stop.code,
-                  'bg-background rounded px-gutter-sm -ml-gutter-sm': nearestStopToBus?.code === stop.code && nearestStopToUser?.code !== stop.code,
+                  'bg-background rounded px-gutter-sm -ml-gutter-sm border border-secondary': nearestStopToUser?.code === stop.code && nearestStopToBus?.code !== stop.code,
+                  'bg-background rounded px-gutter-sm -ml-gutter-sm': nearestStopToBus?.code === stop.code,
                 }">
-              <span class="absolute -left-[21px] w-3 h-3 rounded-full border-2 border-surface" aria-hidden="true"
+              <span class="absolute rounded-full border-2 border-surface" aria-hidden="true"
                     :class="{
-                      'bg-primary': idx === 0,
-                      'bg-secondary': nearestStopToUser?.code === stop.code,
-                      'bg-success': nearestStopToBus?.code === stop.code && nearestStopToUser?.code !== stop.code,
-                      'bg-primary/40': idx !== 0 && nearestStopToBus?.code !== stop.code && nearestStopToUser?.code !== stop.code,
+                      'bg-success -left-[13px] w-3.5 h-3.5': nearestStopToBus?.code === stop.code,
+                      'bg-secondary -left-[13px] w-3.5 h-3.5': nearestStopToUser?.code === stop.code && nearestStopToBus?.code !== stop.code,
+                      'bg-primary -left-[21px] w-3 h-3': nearestStopToBus?.code !== stop.code && nearestStopToUser?.code !== stop.code && (idx === 0 || idx === routeStops.length - 1),
+                      'bg-primary/40 -left-[21px] w-3 h-3': nearestStopToBus?.code !== stop.code && nearestStopToUser?.code !== stop.code && idx !== 0 && idx !== routeStops.length - 1,
                     }"></span>
-              <span class="font-body text-body-md"
-                    :class="nearestStopToBus?.code === stop.code || nearestStopToUser?.code === stop.code ? 'text-primary font-medium' : 'text-on-surface/75'">
+              <span :class="nearestStopToBus?.code === stop.code || nearestStopToUser?.code === stop.code ? 'font-body text-body-md text-primary' : 'font-body text-body-sm text-on-surface/75'">
                 {{ stop.name }}
               </span>
               <span class="font-label text-label-sm"
-                    :class="nearestStopToBus?.code === stop.code || nearestStopToUser?.code === stop.code ? 'text-primary' : 'text-on-surface/60'">
-                <span v-if="idx === 0">Départ</span>
-                <span v-else-if="idx === routeStops.length - 1">Terminus</span>
-                <span v-else-if="nearestStopToBus?.code === stop.code">Bus ici</span>
-                <span v-else-if="nearestStopToUser?.code === stop.code">Votre arrêt</span>
+                    :class="nearestStopToBus?.code === stop.code || nearestStopToUser?.code === stop.code ? 'text-primary' : 'text-on-surface/75'">
+                {{ stopLabel(stop, idx) }}
               </span>
             </li>
           </ol>
+        </section>
+
+        <!-- Actions -->
+        <div class="flex flex-col gap-gutter-sm">
+          <button type="button" @click="goShare" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-14 px-gutter-md py-gutter-md rounded-md bg-secondary text-on-secondary font-label shadow-sm hover:opacity-90 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-all duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">directions_bus</span>
+            <span class="font-label text-label-lg">Je suis monté dans ce bus</span>
+          </button>
         </div>
       </div>
 
       <!-- Aggregated lines -->
-      <div v-else-if="isAggregatedMode.value && activeLines.length > 0" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      <div v-if="!loading && !error && isAggregatedMode && activeLines.length > 0" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
         <h3 class="font-title text-title-md text-on-surface">Bus actifs</h3>
         <div class="flex flex-col gap-gutter-sm">
           <div v-for="line in activeLines" :key="line.lineId" class="bg-background text-on-surface rounded p-gutter-md flex items-center justify-between gap-gutter-sm hover:bg-surface/30 transition-colors">
@@ -673,25 +869,11 @@ watch(() => sessionToken.value, async (newToken) => {
       </div>
 
       <!-- Empty aggregated -->
-      <div v-else-if="isAggregatedMode.value" class="flex-1 flex flex-col items-center justify-center py-gutter-xl">
+      <div v-if="!loading && !error && isAggregatedMode && activeLines.length === 0" class="flex-1 flex flex-col items-center justify-center py-gutter-xl">
         <span class="material-symbols-outlined text-[48px] text-on-surface/40" aria-hidden="true">directions_bus</span>
         <p class="font-body text-body-md text-on-surface/60 mt-gutter-sm">Aucun bus en partage actuellement</p>
       </div>
 
-      <!-- Map -->
-      <div ref="mapRef" class="w-full bg-background rounded-lg border border-outline/20 shadow-sm h-[400px]"></div>
-
-      <!-- Location error -->
-      <div v-if="userLocationError" class="bg-warning/10 text-warning text-body-sm px-gutter-md py-gutter-sm rounded border border-warning/30">
-        <span class="material-symbols-outlined text-[16px] mr-1" aria-hidden="true">error</span>
-        {{ userLocationError }}
-      </div>
-
-      <!-- Instructions -->
-      <div class="bg-surface/50 text-on-surface text-body-xs px-gutter-md py-gutter-sm rounded border border-outline/10">
-        <p><strong>Légende :</strong></p>
-        <p>🟠 = Bus (partage en cours) | 🔵 = Votre position</p>
-      </div>
     </main>
 
     <!-- Bottom Navigation -->
