@@ -33,6 +33,22 @@ const elapsedFormatted = computed(() => {
   return `${String(mins).padStart(2, '0')} min ${String(secs).padStart(2, '0')} s`;
 });
 
+const endTime = computed(() => {
+  return new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+});
+
+const lastStop = computed(() => {
+  const s = sharingStore.currentSession;
+  if (!s) return '—';
+  if (s.destinationType === 'stop' && s.alightingStopName) {
+    return s.alightingStopName;
+  }
+  if (s.destinationType === 'terminus') {
+    return s.line?.name ? `Terminus : ${s.line.name}` : 'Terminus';
+  }
+  return '—';
+});
+
 function computeElapsed() {
   const stored = localStorage.getItem(startTimeKey.value);
   const start = stored ? parseInt(stored, 10) : Date.now();
@@ -211,22 +227,76 @@ async function copyTrackingLink() {
         </aside>
       </section>
 
-      <!-- Stopped State Panel -->
-      <section v-if="isStopped" aria-label="Partage arrêté" class="flex flex-col gap-gutter-lg">
-        <div class="w-full bg-surface text-on-surface rounded-lg border border-outline/20 p-gutter-xl flex flex-col items-center text-center gap-gutter-md shadow-sm">
-          <span class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-background text-primary" aria-hidden="true">
-            <span class="material-symbols-outlined text-[26px]">check_circle</span>
+      <!-- Stopped State Panel: End of trip summary -->
+      <section v-if="isStopped" aria-label="Confirmation de fin de trajet" class="flex flex-col gap-gutter-lg">
+        <!-- Confirmation Banner Card -->
+        <section aria-label="Confirmation d'arrêt du partage" class="w-full bg-surface text-on-surface rounded-lg border border-outline/15 shadow-sm p-gutter-lg flex flex-col items-center text-center gap-gutter-md">
+          <span class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-success text-on-success" aria-hidden="true">
+            <span class="material-symbols-outlined text-[28px]">check</span>
           </span>
           <div class="flex flex-col gap-gutter-xs">
-            <h2 class="font-headline text-headline-md text-primary">Partage arrêté</h2>
-            <p class="font-body text-body-md text-on-surface/80 text-pretty">
+            <h2 class="font-headline text-headline-md text-primary text-balance">Partage de position arrêté</h2>
+            <p class="font-body text-body-md text-on-surface/85 text-pretty max-w-prose">
               Merci pour votre contribution. Votre téléphone ne partage plus sa position.
             </p>
           </div>
-          <button @click="goBack" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-lg py-gutter-md rounded-md bg-secondary text-on-secondary font-label hover:opacity-90">
+        </section>
+
+        <!-- Trip Summary Card -->
+        <article class="w-full bg-surface text-on-surface rounded-lg border border-outline/15 shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-sm text-primary uppercase">Récapitulatif du trajet</span>
+            <span class="font-mono text-mono-sm text-on-surface/70 tabular-nums">{{ endTime }}</span>
+          </header>
+
+          <div class="flex items-center gap-gutter-md">
+            <span class="inline-flex items-center justify-center min-w-[48px] h-11 px-gutter-sm rounded bg-primary text-on-primary font-mono tabular-nums shrink-0">
+              <span class="font-mono text-mono-md">{{ sharingStore.currentSession?.line?.code || 'L19' }}</span>
+            </span>
+            <div class="flex flex-col gap-0.5">
+              <h3 class="font-title text-title-md text-on-surface">{{ sharingStore.currentSession?.line?.name || 'Cocody · Plateau' }}</h3>
+              <p class="font-body text-body-sm text-on-surface/80">{{ sharingStore.currentSession?.direction === 'retour' ? 'Dir. Retour' : 'Dir. Aller' }} · {{ destinationLabel || 'Terminus' }}</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-gutter-sm pt-gutter-sm border-t border-outline/10">
+            <div class="bg-background rounded px-gutter-md py-gutter-sm flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-on-surface/70">Durée partagée</span>
+              <span class="font-mono text-mono-md text-primary tabular-nums">{{ elapsedFormatted }}</span>
+            </div>
+            <div class="bg-background rounded px-gutter-md py-gutter-sm flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-on-surface/70">Dernier arrêt</span>
+              <span class="font-label text-label-sm text-primary">{{ lastStop }}</span>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-gutter-sm pt-gutter-xs border-t border-outline/10">
+            <span class="material-symbols-outlined text-primary text-[18px] mt-0.5 shrink-0" aria-hidden="true">shield</span>
+            <p class="font-body text-body-sm text-on-surface/80 text-pretty">
+              Aucune donnée personnelle n'a été associée à ce trajet.
+            </p>
+          </div>
+        </article>
+
+        <!-- Actions -->
+        <div class="flex flex-col gap-gutter-sm mt-auto">
+          <!-- Primary CTA: Revenir à la carte -->
+          <button @click="goBack" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-md py-gutter-md rounded-md bg-secondary text-on-secondary font-label shadow-sm hover:opacity-90 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 transition-opacity duration-state-change ease-state-change">
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">map</span>
             <span class="font-label text-label-lg">Revenir à la carte</span>
           </button>
+
+          <!-- Secondary Action: Signaler une observation -->
+          <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-lg py-gutter-md rounded-md bg-surface text-primary border border-outline/25 font-label hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">report_problem</span>
+            <span class="font-label text-label-lg">Signaler un incident sur la ligne {{ sharingStore.currentSession?.line?.code || '19' }}</span>
+          </button>
+
+          <div class="pt-gutter-xs text-center">
+            <a href="#" @click.prevent="goBack" class="font-label text-label-sm text-primary underline underline-offset-4 hover:text-secondary">
+              Partager un autre trajet en bus
+            </a>
+          </div>
         </div>
       </section>
     </main>
