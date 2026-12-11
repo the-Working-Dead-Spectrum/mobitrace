@@ -455,7 +455,7 @@ function updateSessionMarkers() {
     </main>
 
     <!-- Bottom Navigation -->
-    <nav aria-label="Navigation principale" class="sticky bottom-0 z-20 bg-surface border-t border-outline/15 px-gutter-sm py-gutter-xs grid grid-cols-4 items-center">
+    <nav aria-label="Navigation principale" class="sticky bottom-0 z-20 bg-surface border-t border-outline/15 px-gutter-sm py-gutter-xs grid grid-cols-3 items-center">
       <a href="/" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 py-gutter-xs text-primary">
         <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">map</span>
         <span class="font-label text-label-sm">Carte</span>
@@ -467,10 +467,6 @@ function updateSessionMarkers() {
       <a href="/share" class="flex flex-col items-center justify-center gap-0.5 py-gutter-xs text-on-surface/70 hover:text-primary">
         <span class="material-symbols-outlined text-[22px]" aria-hidden="true">report_problem</span>
         <span class="font-label text-label-sm">Signaler</span>
-      </a>
-      <a href="/profile" class="flex flex-col items-center justify-center gap-0.5 py-gutter-xs text-on-surface/70 hover:text-primary">
-        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
-        <span class="font-label text-label-sm">Compte</span>
       </a>
     </nav>
   </div>
