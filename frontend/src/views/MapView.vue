@@ -376,7 +376,7 @@ function updateSessionMarkers() {
         </div>
 
         <div v-if="nearbyBuses.length > 0" class="grid grid-cols-2 gap-gutter-sm">
-          <router-link v-for="(bus, idx) in nearbyBuses" :key="bus.lineId + bus.direction" to="/line-tracking" class="bg-surface text-on-surface rounded-md p-gutter-md flex flex-col gap-gutter-xs shadow-sm" :class="idx === 0 ? 'border border-secondary' : 'border border-outline/15 hover:border-secondary'">
+          <router-link v-for="(bus, idx) in nearbyBuses" :key="bus.lineId + bus.direction" :to="bus.sessionToken ? `/track/${bus.sessionToken}` : '/line-tracking'" class="bg-surface text-on-surface rounded-md p-gutter-md flex flex-col gap-gutter-xs shadow-sm" :class="idx === 0 ? 'border border-secondary' : 'border border-outline/15 hover:border-secondary'">
             <div class="flex items-center justify-between gap-gutter-xs">
               <span class="inline-flex items-center justify-center px-gutter-sm h-6 rounded-sm bg-primary text-on-primary">
                 <span class="font-mono text-mono-sm tabular-nums">{{ bus.line?.code || 'L?' }}</span>

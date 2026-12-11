@@ -126,6 +126,10 @@ export class SharingService {
           longitude: session.lastLongitude,
           lastPositionAt: session.lastPositionAt,
           activePassengers: 0,
+          // Partage représentatif (position la plus récente) : permet de
+          // diriger le clic sur la carte/liste vers /track/:token
+          sessionId: session.id,
+          sessionToken: session.sessionToken,
         });
       }
       const entry = aggregated.get(key);
@@ -135,6 +139,8 @@ export class SharingService {
         entry.latitude = session.lastLatitude;
         entry.longitude = session.lastLongitude;
         entry.lastPositionAt = session.lastPositionAt;
+        entry.sessionId = session.id;
+        entry.sessionToken = session.sessionToken;
       }
     }
 
