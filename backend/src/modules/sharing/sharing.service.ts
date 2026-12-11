@@ -375,6 +375,16 @@ export class SharingService {
       console.error('Failed to broadcast stopped session:', error);
     }
 
+    // Fin de trajet : supprimer définitivement la session
+    // (les positions partagées et événements sont supprimés en cascade)
+    try {
+      await this.prisma.sharingSession.delete({
+        where: { id: sessionId },
+      });
+    } catch (error) {
+      console.error('Failed to delete stopped session:', error);
+    }
+
     return session;
   }
 
@@ -461,43 +471,42 @@ export class SharingService {
     return session;
   }
 
-  // Stop all active sharing sessions
+  // Stop AND delete all existing sharing sessions (admin cleanup):
+  // notifie l'arrêt, purge Redis, puis supprime définitivement toutes les
+  // sessions (les positions partagées et événements sont supprimés en cascade).
   async stopAllActiveSessions() {
-    const result = await this.prisma.sharingSession.updateMany({
-      where: {
-        status: { in: [SharingStatus.ACTIVE, SharingStatus.SUSPECTED_END] },
-      },
-      data: {
-        status: SharingStatus.STOPPED,
-        endedAt: new Date(),
-      },
+    const sessions = await this.prisma.sharingSession.findMany({
+      include: { line: true, vehicle: true, route: true },
     });
 
-    // Notify via queue for each stopped session (best effort)
-    try {
-      const stoppedSessions = await this.prisma.sharingSession.findMany({
-        where: {
-          status: SharingStatus.STOPPED,
-          endedAt: { gte: new Date(Date.now() - 5000) },
-        },
-      });
-      for (const session of stoppedSessions) {
-        try {
-          await this.queue.addNotificationJob({
-            type: 'session_stopped',
-            sessionId: session.id,
-            sessionToken: session.sessionToken,
-            data: { reason: 'All sessions stopped by admin' },
-          });
-        } catch {
-          // Queue unavailable
-        }
+    for (const session of sessions) {
+      try {
+        await this.redis.deleteSharingSession(session.id);
+      } catch {
+        // Redis unavailable
       }
-    } catch {
-      // Best effort
+
+      try {
+        await this.queue.addNotificationJob({
+          type: 'session_stopped',
+          sessionId: session.id,
+          sessionToken: session.sessionToken,
+          data: { reason: 'All sessions stopped and deleted by admin' },
+        });
+      } catch {
+        // Queue unavailable
+      }
+
+      try {
+        this.realtimeGateway.broadcastSessionStopped(session.id, session);
+      } catch (error) {
+        console.error('Failed to broadcast stopped session:', error);
+      }
     }
 
-    return result;
+    const result = await this.prisma.sharingSession.deleteMany({});
+
+    return { count: result.count };
   }
 
   // Get active sessions for a line

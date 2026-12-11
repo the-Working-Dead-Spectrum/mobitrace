@@ -57,7 +57,7 @@ export class SharingController {
   }
 
   @Post('sessions/stop-all')
-  @ApiOperation({ summary: 'Stop all active sharing sessions (admin)' })
+  @ApiOperation({ summary: 'Stop and delete all existing sharing sessions (admin cleanup)' })
   async stopAllSessions() {
     return this.sharingService.stopAllActiveSessions();
   }
