@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { sharingApi } from '@/services/api';
+import { sharingApi, linesApi } from '@/services/api';
 import { useSocket } from '@/composables/useSocket';
 import BottomNav from '@/components/layout/BottomNav.vue';
 import maplibregl from 'maplibre-gl';
@@ -20,6 +20,9 @@ const error = ref<string | null>(null);
 const userLocation = ref<GeolocationPosition | null>(null);
 const userLocationError = ref<string | null>(null);
 const trafficFactor = ref<1 | 1.5 | 2>(1.5);
+const routeStops = ref<any[]>([]);
+const nearestStopToBus = ref<{ code: string; name: string } | null>(null);
+const nearestStopToUser = ref<{ code: string; name: string } | null>(null);
 
 // Map state
 const mapRef = ref<HTMLElement | null>(null);
@@ -319,6 +322,53 @@ function fitToPositions() {
     mapInstance.value.fitBounds(bounds, { padding: 50, duration: 1000 });
   }
 }
+
+// Load route stops for current session (individual mode)
+async function loadRouteStops() {
+  if (!session.value?.lineId) return;
+  try {
+    const direction = session.value.direction === 'retour' ? 'retour' : 'aller';
+    const response = await linesApi.getRoute(session.value.lineId, direction);
+    const route = response.data.data || response.data;
+    routeStops.value = route?.stops || [];
+    updateNearestStops();
+  } catch (err) {
+    console.warn('Failed to load route stops:', err);
+    routeStops.value = [];
+  }
+}
+
+// Find the nearest stop to a given position
+function findNearestStop(lat: number, lng: number): { code: string; name: string } | null {
+  if (!routeStops.value.length) return null;
+  let best: { code: string; name: string } | null = null;
+  let bestDist = Infinity;
+  for (const stop of routeStops.value) {
+    // Stop geometry may be in different formats; latitude/longitude preferred
+    const sLat = stop.latitude ?? stop.geometry?.coordinates?.[1];
+    const sLng = stop.longitude ?? stop.geometry?.coordinates?.[0];
+    if (typeof sLat !== 'number' || typeof sLng !== 'number') continue;
+    const d = haversineDistance(lat, lng, sLat, sLng);
+    if (d < bestDist) {
+      bestDist = d;
+      best = { code: stop.code, name: stop.name };
+    }
+  }
+  return best;
+}
+
+function updateNearestStops() {
+  const busPos = getBusPosition();
+  if (busPos) {
+    nearestStopToBus.value = findNearestStop(busPos.latitude, busPos.longitude);
+  }
+  if (userLocation.value) {
+    nearestStopToUser.value = findNearestStop(
+      userLocation.value.coords.latitude,
+      userLocation.value.coords.longitude,
+    );
+  }
+}
 function updateBusPosition(position: { latitude: number; longitude: number; speed?: number; heading?: number }) {
   if (!session.value) return;
 
@@ -337,6 +387,7 @@ function updateBusPosition(position: { latitude: number; longitude: number; spee
   }
 
   updateMarkers();
+  updateNearestStops();
 }
 
 // Setup WebSocket listeners
@@ -376,6 +427,7 @@ function startLocationWatch() {
       userLocation.value = position;
       userLocationError.value = null;
       updateMarkers();
+      updateNearestStops();
     },
     (err) => {
       userLocationError.value = getLocationErrorMessage(err);
@@ -388,6 +440,7 @@ function startLocationWatch() {
       userLocation.value = position;
       userLocationError.value = null;
       updateMarkers();
+      updateNearestStops();
     },
     (err) => {
       userLocationError.value = getLocationErrorMessage(err);
@@ -439,6 +492,7 @@ onMounted(async () => {
 
   if (sessionToken.value) {
     await loadSession();
+    await loadRouteStops();
   } else {
     await loadActiveLines();
   }
@@ -466,6 +520,7 @@ onUnmounted(() => {
 watch(() => sessionToken.value, async (newToken) => {
   if (newToken) {
     await loadSession();
+    await loadRouteStops();
   } else {
     await loadActiveLines();
   }
@@ -543,6 +598,38 @@ watch(() => sessionToken.value, async (newToken) => {
               <option :value="2">Dense</option>
             </select>
           </div>
+        </div>
+
+        <!-- Arrêts sur le parcours -->
+        <div v-if="routeStops.length > 0" class="bg-background text-on-surface rounded-lg border border-outline/15 p-gutter-lg shadow-sm">
+          <h3 class="font-title text-title-md text-primary mb-gutter-md">Arrêts sur le parcours</h3>
+          <ol class="flex flex-col gap-gutter-xs border-l-2 border-primary/25 ml-gutter-sm pl-gutter-md">
+            <li v-for="(stop, idx) in routeStops" :key="stop.code"
+                class="relative flex items-center justify-between gap-gutter-sm py-gutter-xs"
+                :class="{
+                  'bg-background rounded px-gutter-sm -ml-gutter-sm border border-secondary': nearestStopToUser?.code === stop.code,
+                  'bg-background rounded px-gutter-sm -ml-gutter-sm': nearestStopToBus?.code === stop.code && nearestStopToUser?.code !== stop.code,
+                }">
+              <span class="absolute -left-[21px] w-3 h-3 rounded-full border-2 border-surface" aria-hidden="true"
+                    :class="{
+                      'bg-primary': idx === 0,
+                      'bg-secondary': nearestStopToUser?.code === stop.code,
+                      'bg-success': nearestStopToBus?.code === stop.code && nearestStopToUser?.code !== stop.code,
+                      'bg-primary/40': idx !== 0 && nearestStopToBus?.code !== stop.code && nearestStopToUser?.code !== stop.code,
+                    }"></span>
+              <span class="font-body text-body-md"
+                    :class="nearestStopToBus?.code === stop.code || nearestStopToUser?.code === stop.code ? 'text-primary font-medium' : 'text-on-surface/75'">
+                {{ stop.name }}
+              </span>
+              <span class="font-label text-label-sm"
+                    :class="nearestStopToBus?.code === stop.code || nearestStopToUser?.code === stop.code ? 'text-primary' : 'text-on-surface/60'">
+                <span v-if="idx === 0">Départ</span>
+                <span v-else-if="idx === routeStops.length - 1">Terminus</span>
+                <span v-else-if="nearestStopToBus?.code === stop.code">Bus ici</span>
+                <span v-else-if="nearestStopToUser?.code === stop.code">Votre arrêt</span>
+              </span>
+            </li>
+          </ol>
         </div>
       </div>
 
