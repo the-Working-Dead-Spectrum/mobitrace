@@ -1,0 +1,243 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accueil / Carte — Option B (Double Intention)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#123C43',
+        'on-primary': '#FFFFFF',
+        'secondary': '#16A6A0',
+        'on-secondary': '#202D30',
+        'success': '#269B62',
+        'on-success': '#192326',
+        'warning': '#F0A43A',
+        'on-warning': '#202D30',
+        'danger': '#D94B4B',
+        'on-danger': '#121212',
+        'background': '#F5F7F7',
+        'on-background': '#202D30',
+        'surface': '#FFFFFF',
+        'on-surface': '#202D30',
+        'outline': '#123C43',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&amp;family=Spline+Sans+Mono:wght@500;600&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto bg-background flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- App Header with Dual-Intent Switcher -->
+    <header class="bg-primary text-on-primary px-page-margin pt-gutter-md pb-gutter-md flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-secondary text-on-secondary" aria-hidden="true">
+            <span class="material-symbols-outlined text-[20px]">directions_bus</span>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-primary leading-tight">MobiTrace</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-primary/80">Bus SOTRA · Abidjan</span>
+          </div>
+        </div>
+        <a href="#aide" aria-label="Comment fonctionne MobiTrace" class="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT border border-on-primary/25 text-on-primary">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">help_outline</span>
+        </a>
+      </div>
+
+      <!-- Dual-Mode Intent Switcher (Waiting vs Onboard) -->
+      <div class="bg-surface/10 rounded-md p-1 grid grid-cols-2 gap-1" role="tablist" aria-label="Votre situation actuelle">
+        <button type="button" role="tab" aria-selected="true" id="mode-wait-btn" onclick="switchIntent(&#39;wait&#39;)" class="min-h-[40px] px-gutter-sm rounded-DEFAULT bg-surface text-primary font-label flex items-center justify-center gap-1.5">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hail</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">J&#39;attends un bus</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" id="mode-board-btn" onclick="switchIntent(&#39;board&#39;)" class="min-h-[40px] px-gutter-sm rounded-DEFAULT bg-transparent text-on-primary font-label flex items-center justify-center gap-1.5 hover:bg-surface/10">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">share_location</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Je suis à bord</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col gap-gutter-md px-page-margin pt-gutter-md pb-gutter-lg">
+
+      <!-- Search Bar -->
+      <!-- COMPONENT: searchbar-standard -->
+      <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" class="w-full flex items-center bg-surface text-on-surface rounded-md border border-outline/20 shadow-sm px-gutter-md min-h-[48px] gap-gutter-sm focus-within:border-secondary" onsubmit="event.preventDefault();">
+        <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">search</span>
+        <input type="search" aria-label="Rechercher une ligne SOTRA" placeholder="Où allez-vous ? (Ligne 19, Plateau…)" class="w-full bg-transparent border-0 p-0 font-body text-body-md text-on-surface placeholder:text-on-surface/60 focus:ring-0">
+      </form>
+
+      <!-- Horizontal Quick Bus Carousel (Scannable at a glance without scrolling) -->
+      <section aria-label="Bus les plus proches" class="flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="label-sm" class="font-label text-label-sm text-primary uppercase">Localisés à proximité</h2>
+          <a href="../fiche-ligne/FicheLigne.html" data-design-text-token="label-sm" class="font-label text-label-sm text-primary underline underline-offset-4">Voir tout</a>
+        </div>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <a href="../suivi-bus/SuiviBus.html" class="bg-surface text-on-surface rounded-md border border-secondary p-gutter-md flex flex-col gap-gutter-xs shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center justify-center px-gutter-sm h-6 rounded-sm bg-primary text-on-primary">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">L19</span>
+              </span>
+              <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-success text-on-success">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Recoupé</span>
+              </span>
+            </div>
+            <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Cocody · Plateau</p>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">Véh. 4182 · 2 min</span>
+          </a>
+
+          <a href="../suivi-bus/SuiviBus.html" class="bg-surface text-on-surface rounded-md border border-outline/15 p-gutter-md flex flex-col gap-gutter-xs shadow-sm hover:border-secondary">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center justify-center px-gutter-sm h-6 rounded-sm bg-primary text-on-primary">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">L44</span>
+              </span>
+              <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-secondary text-on-secondary">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Récent</span>
+              </span>
+            </div>
+            <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Yopougon · Adjamé</p>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">Véh. 3904 · 4 min</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Clean Abidjan Map Viewport -->
+      <section aria-label="Carte d&#39;Abidjan" class="relative w-full rounded-lg border border-outline/20 bg-surface overflow-hidden shadow-sm">
+        <div class="relative w-full h-[230px] bg-background">
+          <svg viewBox="0 0 360 230" class="w-full h-full block" role="img" aria-label="Carte d&#39;Abidjan avec bus actifs">
+            <rect x="0" y="0" width="360" height="230" class="fill-current text-background"></rect>
+            <g class="stroke-current text-outline/10" stroke-width="1.5" fill="none">
+              <path d="M 15 50 L 345 50"></path>
+              <path d="M 20 95 L 340 85"></path>
+              <path d="M 75 15 L 85 150"></path>
+              <path d="M 165 15 L 175 155"></path>
+              <path d="M 255 15 L 260 155"></path>
+            </g>
+            <path d="M 0 145 Q 65 128 125 148 T 240 138 T 360 152 L 360 185 Q 250 172 180 184 T 0 176 Z" class="fill-current text-primary/15"></path>
+            <path d="M 285 60 Q 235 80 205 102 T 165 130" fill="none" class="stroke-current text-secondary" stroke-width="3" stroke-dasharray="5 3"></path>
+            <g class="fill-current text-on-background/60 font-label text-[10px] font-semibold">
+              <text x="26" y="42">YOPOUGON</text>
+              <text x="132" y="58">ADJAMÉ</text>
+              <text x="242" y="44">COCODY</text>
+              <text x="135" y="124">PLATEAU</text>
+            </g>
+          </svg>
+          <button type="button" aria-label="Bus L19" class="absolute left-[60%] top-[36%] -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-primary text-on-primary border-2 border-surface shadow-md ring-2 ring-secondary">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">L19</span>
+          </button>
+          <button type="button" aria-label="Bus L44" class="absolute left-[24%] top-[30%] -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-surface text-primary border border-primary shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-secondary" aria-hidden="true"></span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">L44</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Pinned Action Bar -->
+      <!-- COMPONENT: button-with-icon -->
+      <a href="../demarrage-partage/DemarragePartage.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-14 px-gutter-md py-gutter-md rounded-md bg-secondary text-on-secondary font-label shadow-sm hover:opacity-90 mt-auto">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">share_location</span>
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Je partage ma position dans le bus</span>
+      </a>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (Verbatim Shell) -->
+    <nav aria-label="Navigation principale" class="sticky bottom-0 z-20 bg-surface border-t border-outline/15 px-gutter-sm py-gutter-xs grid grid-cols-3 items-center">
+      <a href="#carte" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 py-gutter-xs text-primary">
+        <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">map</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Carte</span>
+      </a>
+      <a href="../fiche-ligne/FicheLigne.html" class="flex flex-col items-center justify-center gap-0.5 py-gutter-xs text-on-surface/75 hover:text-primary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">route</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Lignes</span>
+      </a>
+      <a href="#signaler" class="flex flex-col items-center justify-center gap-0.5 py-gutter-xs text-on-surface/75 hover:text-primary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">report_problem</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Signaler</span>
+      </a>
+    </nav>
+
+  </div>
+
+  <script>
+    function switchIntent(mode) {
+      const waitBtn = document.getElementById('mode-wait-btn');
+      const boardBtn = document.getElementById('mode-board-btn');
+      if (mode === 'wait') {
+        waitBtn.className = 'min-h-[40px] px-gutter-sm rounded-DEFAULT bg-surface text-primary font-label flex items-center justify-center gap-1.5';
+        boardBtn.className = 'min-h-[40px] px-gutter-sm rounded-DEFAULT bg-transparent text-on-primary font-label flex items-center justify-center gap-1.5 hover:bg-surface/10';
+      } else {
+        boardBtn.className = 'min-h-[40px] px-gutter-sm rounded-DEFAULT bg-surface text-primary font-label flex items-center justify-center gap-1.5';
+        waitBtn.className = 'min-h-[40px] px-gutter-sm rounded-DEFAULT bg-transparent text-on-primary font-label flex items-center justify-center gap-1.5 hover:bg-surface/10';
+      }
+    }
+  </script>
+
+
+</body></html>

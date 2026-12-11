@@ -124,15 +124,15 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <input id="line-search-input" type="search" aria-label="Rechercher une ligne SOTRA" placeholder="Rechercher une ligne (ex. 19, Cocody…)" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="line-suggestions-list" oninput="filterLines(this.value)" class="w-full bg-transparent border-0 p-0 font-body text-body-md text-on-surface placeholder:text-on-surface/60 focus:ring-0">
           </div>
           <ul id="line-suggestions-list" role="listbox" aria-label="Lignes disponibles" class="bg-surface text-on-surface rounded-DEFAULT border border-outline/15 divide-y divide-outline/10 overflow-hidden">
-            <li role="option" data-line="L19" onclick="selectLine(&#39;L19&#39;)" class="line-suggestion px-gutter-md py-gutter-sm flex items-center justify-between bg-background cursor-pointer hover:bg-background">
+            <li role="option" data-line="L19" onclick="selectLine('L19')" class="line-suggestion px-gutter-md py-gutter-sm flex items-center justify-between bg-background cursor-pointer hover:bg-background">
               <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Ligne 19 · Cocody ↔ Plateau</span>
               <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">L19</span>
             </li>
-            <li role="option" data-line="L44" onclick="selectLine(&#39;L44&#39;)" class="line-suggestion px-gutter-md py-gutter-sm flex items-center justify-between cursor-pointer hover:bg-background">
+            <li role="option" data-line="L44" onclick="selectLine('L44')" class="line-suggestion px-gutter-md py-gutter-sm flex items-center justify-between cursor-pointer hover:bg-background">
               <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Ligne 44 · Yopougon ↔ Adjamé</span>
               <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">L44</span>
             </li>
-            <li role="option" data-line="L27" onclick="selectLine(&#39;L27&#39;)" class="line-suggestion px-gutter-md py-gutter-sm flex items-center justify-between cursor-pointer hover:bg-background">
+            <li role="option" data-line="L27" onclick="selectLine('L27')" class="line-suggestion px-gutter-md py-gutter-sm flex items-center justify-between cursor-pointer hover:bg-background">
               <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Ligne 27 · Abobo ↔ Plateau</span>
               <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">L27</span>
             </li>
@@ -160,40 +160,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       </section>
 
       <!-- Step 3: Distinct Vehicle Number -->
-      <section aria-labelledby="step-vehicle-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
-        <div class="flex flex-col gap-0.5">
-          <h2 id="step-vehicle-heading" data-design-text-token="title-md" class="font-title text-title-md text-primary">3. Numéro du véhicule</h2>
-          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface/80">Distinct du numéro de ligne SOTRA.</p>
-        </div>
-
-        <div id="vehicle-input-group" class="flex items-center bg-background rounded-DEFAULT border border-outline/25 px-gutter-md min-h-[48px] gap-gutter-sm focus-within:border-secondary focus-within:ring-1 focus-within:ring-secondary">
-          <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">directions_bus</span>
-          <input id="vehicle-number-input" type="text" inputmode="numeric" maxlength="6" value="4182" aria-label="Numéro propre du véhicule" placeholder="Ex. 4182" class="w-full bg-transparent border-0 p-0 font-mono text-mono-md text-primary placeholder:text-on-surface/50 focus:ring-0 tabular-nums">
-        </div>
-
-        <label class="flex items-center gap-gutter-sm cursor-pointer select-none">
-          <input id="unknown-vehicle-checkbox" type="checkbox" onchange="toggleUnknownVehicle()" class="w-5 h-5 rounded-sm border-outline/40 text-primary focus:ring-secondary">
-          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Numéro absent ou illisible (fiabilité réduite)</span>
-        </label>
-
-        <div id="unknown-vehicle-note" class="hidden bg-warning/20 border border-warning rounded-DEFAULT px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
-          <span class="material-symbols-outlined text-on-warning text-[18px] mt-0.5 shrink-0" aria-hidden="true">info</span>
-          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-warning text-pretty">
-            La position sera affichée avec le statut « À vérifier » sans fusion avec un véhicule identifié.
-          </p>
-        </div>
-      </section>
+      
 
       <!-- Step 4: Explanation & Explicit Consent -->
       <section aria-labelledby="step-consent-heading" class="bg-surface text-on-surface rounded-lg border border-outline/15 p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
         <h2 id="step-consent-heading" data-design-text-token="title-md" class="font-title text-title-md text-primary">4. Consentement au partage</h2>
         <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface/85 text-pretty">
-          Votre position est partagée anonymement pendant le trajet pour aider les voyageurs à l&#39;arrêt. Vous pouvez l&#39;arrêter à tout moment.
+          Votre position est partagée anonymement pendant le trajet pour aider les voyageurs à l'arrêt. Vous pouvez l'arrêter à tout moment.
         </p>
         <label class="flex items-start gap-gutter-sm bg-background rounded-DEFAULT p-gutter-md border border-outline/15 cursor-pointer select-none">
-          <input id="consent-checkbox" type="checkbox" checked onchange="updateStartButton()" class="w-5 h-5 mt-0.5 rounded-sm border-outline/40 text-secondary focus:ring-secondary shrink-0">
+          <input id="consent-checkbox" type="checkbox" checked="" onchange="updateStartButton()" class="w-5 h-5 mt-0.5 rounded-sm border-outline/40 text-secondary focus:ring-secondary shrink-0">
           <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface font-normal">
-            J&#39;accepte de partager ma position pendant ce trajet en bus SOTRA.
+            J'accepte de partager ma position pendant ce trajet en bus SOTRA.
           </span>
         </label>
       </section>
