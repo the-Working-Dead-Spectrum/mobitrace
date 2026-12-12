@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { sharingApi, linesApi } from '@/services/api';
 import { useSocket } from '@/composables/useSocket';
+import { useSharingStore } from '@/stores/sharing';
 import BottomNav from '@/components/layout/BottomNav.vue';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -10,6 +11,7 @@ import type { SharingSession, SharedPosition } from '@/types/api';
 
 const route = useRoute();
 const router = useRouter();
+const sharingStore = useSharingStore();
 const { socket, connect, on, off, isConnected } = useSocket();
 
 // State
@@ -597,9 +599,67 @@ async function refreshStatus() {
   updateNearestStops();
 }
 
-// CTA « Je suis monté dans ce bus »
+// CTA « Je suis monté dans ce bus » : confirmation pré-remplie ligne+direction,
+// l'utilisateur saisit seulement son arrêt de descente et son consentement.
+const showBoardConfirm = ref(false);
+const boardDestinationType = ref<'terminus' | 'stop'>('terminus');
+const boardAlightingStop = ref<{ code: string; name: string } | null>(null);
+const boardStopSearch = ref('');
+const boardConsentGiven = ref(false);
+const boardSubmitting = ref(false);
+const boardError = ref<string | null>(null);
+
+const filteredBoardStops = computed(() => {
+  const q = boardStopSearch.value.trim().toLowerCase();
+  if (!q) return routeStops.value;
+  return routeStops.value.filter((s) => s.name.toLowerCase().includes(q));
+});
+
+const canConfirmBoard = computed(
+  () => boardConsentGiven.value && (boardDestinationType.value === 'terminus' || !!boardAlightingStop.value)
+);
+
 function goShare() {
-  router.push('/share');
+  boardDestinationType.value = 'terminus';
+  boardAlightingStop.value = null;
+  boardStopSearch.value = '';
+  boardConsentGiven.value = false;
+  boardError.value = null;
+  showBoardConfirm.value = true;
+}
+
+function closeBoardConfirm() {
+  showBoardConfirm.value = false;
+}
+
+function selectBoardStop(stop: { code: string; name: string }) {
+  boardAlightingStop.value = stop;
+  boardStopSearch.value = stop.name;
+}
+
+async function confirmBoardSharing() {
+  if (!canConfirmBoard.value || !session.value || boardSubmitting.value) return;
+  boardSubmitting.value = true;
+  boardError.value = null;
+  try {
+    const created = await sharingStore.startSession({
+      lineId: session.value.lineId,
+      vehicleId: undefined,
+      routeId: session.value.routeId,
+      direction: session.value.direction,
+      contributorName: undefined,
+      destinationType: boardDestinationType.value,
+      alightingStopId: boardDestinationType.value === 'stop' ? boardAlightingStop.value?.code : undefined,
+      alightingStopName: boardDestinationType.value === 'stop' ? boardAlightingStop.value?.name : undefined,
+    });
+    showBoardConfirm.value = false;
+    router.push({ name: 'share-session', params: { token: created.sessionToken } });
+  } catch (err) {
+    console.error('Failed to start sharing from tracked bus:', err);
+    boardError.value = "Erreur lors du démarrage du partage. Vérifiez votre connexion et réessayez.";
+  } finally {
+    boardSubmitting.value = false;
+  }
 }
 
 // Go back
@@ -878,6 +938,84 @@ watch(() => sessionToken.value, async (newToken) => {
 
     <!-- Bottom Navigation -->
     <BottomNav />
+
+    <!-- Confirmation « Je suis monté dans ce bus » : ligne+direction pré-remplies,
+         il ne reste que l'arrêt de descente et le consentement à saisir -->
+    <div v-if="showBoardConfirm && session" class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-page-margin" role="dialog" aria-modal="true" aria-labelledby="board-confirm-title">
+      <div class="w-full max-w-[390px] bg-surface text-on-surface rounded-lg border border-outline/15 shadow-lg p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto">
+        <div class="flex items-start justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <span class="inline-flex items-center justify-center w-10 h-10 rounded bg-secondary text-on-secondary shrink-0" aria-hidden="true">
+              <span class="material-symbols-outlined text-[20px]">directions_bus</span>
+            </span>
+            <div class="flex flex-col min-w-0">
+              <h2 id="board-confirm-title" class="font-title text-title-md text-on-surface">Je suis monté dans ce bus</h2>
+              <p class="font-body text-body-sm text-on-surface/80 truncate">
+                Ligne {{ session.line?.code || '' }} · {{ session.direction === 'retour' ? 'Retour' : 'Aller' }}<span v-if="terminusName"> · vers {{ terminusName }}</span>
+              </p>
+            </div>
+          </div>
+          <button type="button" @click="closeBoardConfirm" aria-label="Fermer" class="inline-flex items-center justify-center w-9 h-9 shrink-0 rounded border border-outline/20 text-primary hover:bg-background transition-colors">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Votre arrêt de descente -->
+        <div class="flex flex-col gap-gutter-sm">
+          <span class="font-label text-label-sm text-primary uppercase">Votre arrêt de descente</span>
+          <div class="grid grid-cols-2 gap-gutter-sm" role="radiogroup" aria-label="Type de destination">
+            <button type="button" role="radio" :aria-checked="boardDestinationType === 'terminus'" @click="boardDestinationType = 'terminus'" class="min-h-[44px] px-gutter-sm rounded border font-label text-label-sm flex items-center justify-center gap-1.5 transition-colors" :class="boardDestinationType === 'terminus' ? 'bg-primary text-on-primary border-primary' : 'bg-background text-on-surface border-outline/25 hover:border-secondary'">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">flag</span>
+              <span>{{ terminusName ? `Terminus · ${terminusName}` : 'Terminus' }}</span>
+            </button>
+            <button type="button" role="radio" :aria-checked="boardDestinationType === 'stop'" @click="boardDestinationType = 'stop'" class="min-h-[44px] px-gutter-sm rounded border font-label text-label-sm flex items-center justify-center gap-1.5 transition-colors" :class="boardDestinationType === 'stop' ? 'bg-primary text-on-primary border-primary' : 'bg-background text-on-surface border-outline/25 hover:border-secondary'">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_pin_circle</span>
+              <span>Mon arrêt précis</span>
+            </button>
+          </div>
+
+          <div v-if="boardDestinationType === 'stop'" class="flex flex-col gap-gutter-xs">
+            <div class="w-full flex items-center bg-surface text-on-surface rounded border border-outline/20 px-gutter-md min-h-[44px] gap-gutter-sm focus-within:border-secondary">
+              <span class="material-symbols-outlined text-primary text-[18px]" aria-hidden="true">search</span>
+              <input type="search" v-model="boardStopSearch" aria-label="Rechercher votre arrêt" placeholder="Rechercher un arrêt…" class="w-full bg-transparent border-0 p-0 font-body text-body-md text-on-surface placeholder:text-on-surface/60 focus:ring-0">
+            </div>
+            <p v-if="routeStops.length === 0" class="font-body text-body-sm text-on-surface/70">Arrêts indisponibles pour le moment — choisissez Terminus.</p>
+            <ul v-else class="flex flex-col max-h-40 overflow-y-auto rounded border border-outline/15">
+              <li v-for="stop in filteredBoardStops" :key="stop.code">
+                <button type="button" @click="selectBoardStop(stop)" class="w-full text-left px-gutter-md py-gutter-sm font-body text-body-md flex items-center justify-between gap-gutter-sm transition-colors" :class="boardAlightingStop?.code === stop.code ? 'bg-background text-primary border border-secondary' : 'text-on-surface hover:bg-background'">
+                  <span>{{ stop.name }}</span>
+                  <span v-if="boardAlightingStop?.code === stop.code" class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">check</span>
+                </button>
+              </li>
+              <li v-if="filteredBoardStops.length === 0" class="px-gutter-md py-gutter-sm font-body text-body-sm text-on-surface/70">Aucun arrêt ne correspond à « {{ boardStopSearch }} ».</li>
+            </ul>
+            <p v-if="boardAlightingStop" class="font-body text-body-sm text-primary">Votre arrêt : {{ boardAlightingStop.name }}</p>
+          </div>
+        </div>
+
+        <!-- Consentement explicite -->
+        <label class="flex items-start gap-gutter-sm cursor-pointer">
+          <input type="checkbox" v-model="boardConsentGiven" class="mt-0.5 w-5 h-5 shrink-0 accent-[#123C43]">
+          <span class="font-body text-body-sm text-on-surface/85 text-pretty">
+            J'accepte de partager ma position GPS dans ce bus. Ma position sera visible publiquement, sans compte.
+          </span>
+        </label>
+
+        <div v-if="boardError" class="bg-danger/10 text-danger text-body-sm px-gutter-md py-gutter-sm rounded border border-danger/30">
+          {{ boardError }}
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-outline/10">
+          <button type="button" @click="confirmBoardSharing" :disabled="!canConfirmBoard || boardSubmitting" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-md py-gutter-md rounded-md bg-secondary text-on-secondary font-label shadow-sm hover:opacity-90 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-all duration-state-change ease-state-change disabled:opacity-40 disabled:pointer-events-none">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">share_location</span>
+            <span class="font-label text-label-lg">{{ boardSubmitting ? 'Démarrage…' : 'Partager ma position' }}</span>
+          </button>
+          <button type="button" @click="closeBoardConfirm" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-lg py-gutter-md rounded-md bg-surface text-primary border border-outline/25 font-label hover:bg-background transition-colors">
+            <span>Annuler</span>
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
