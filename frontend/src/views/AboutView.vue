@@ -243,6 +243,10 @@ function goBack() {
         <p class="font-body text-body-sm text-on-surface/85 text-pretty">
           Pour toute question ou suggestion, contactez-nous.
         </p>
+        <a href="mailto:adoukoakichi@gmail.com" class="inline-flex items-center justify-center gap-gutter-sm min-h-[44px] px-gutter-md py-gutter-sm rounded-md bg-background text-primary border border-outline/20 font-label hover:border-secondary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">mail</span>
+          <span>adoukoakichi@gmail.com</span>
+        </a>
       </section>
 
       <!-- Footer -->
