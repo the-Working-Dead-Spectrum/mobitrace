@@ -13,7 +13,6 @@ const mapStore = useMapStore();
 const { socket, connect, on, off } = useSocket();
 
 const mapRef = ref<HTMLElement | null>(null);
-const mapInstance = ref<maplibregl.Map | null>(null);
 const searchQuery = ref('');
 const sharedSessions = ref<any[]>([]);
 const sharedSessionsLoading = ref(false);
@@ -60,6 +59,28 @@ function distanceLabel(entry: any): string {
   return d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`;
 }
 
+// --- Rayon d'affichage autour de l'utilisateur (carte d'accueil) ---
+// Seules les sessions démarrées dans ce rayon sont affichées sur la carte.
+const RADIUS_METERS = 10_000; // 10 km
+
+function sessionPosition(session: any): { latitude: number; longitude: number } | null {
+  const p = session.positions?.[0];
+  if (p && typeof p.latitude === 'number' && typeof p.longitude === 'number') return p;
+  if (typeof session.lastLatitude === 'number' && typeof session.lastLongitude === 'number') {
+    return { latitude: session.lastLatitude, longitude: session.lastLongitude };
+  }
+  return null;
+}
+
+const sessionsInRadius = computed(() => {
+  const u = userCoords.value;
+  if (!u) return sharedSessions.value; // Position inconnue : tout afficher
+  return sharedSessions.value.filter((s) => {
+    const p = sessionPosition(s);
+    return !!p && haversineDistance(u.latitude, u.longitude, p.latitude, p.longitude) <= RADIUS_METERS;
+  });
+});
+
 // Les 2 bus les plus proches de l'utilisateur (rangée de cartes de la maquette Option B)
 const nearbyBuses = computed(() => {
   const entries = [...activeLines.value];
@@ -100,7 +121,7 @@ async function loadActiveSessions(silent = false) {
   try {
     const response = await sharingApi.getAllActive();
     const data = response.data.data || response.data;
-    sharedSessions.value = data.slice(0, 10);
+    sharedSessions.value = data;
   } catch (error) {
     console.error('Failed to load active sessions:', error);
     sharedSessions.value = [];
@@ -142,7 +163,7 @@ onMounted(() => {
   on('sharing.new_session', (newSession: any) => {
     // Add new session to the list if not already present
     if (!sharedSessions.value.some(s => s.id === newSession.id)) {
-      sharedSessions.value = [newSession, ...sharedSessions.value].slice(0, 10);
+      sharedSessions.value = [newSession, ...sharedSessions.value];
     }
   });
 
@@ -159,19 +180,31 @@ onMounted(() => {
   startSessionsRefresh();
 });
 
-// Watch for user location changes
+// Watch for user location changes : ma position + sessions dans le rayon + cercle
 watch(() => mapStore.userLocation, (newLocation) => {
   if (newLocation && showUserLocation.value) {
     updateUserMarker();
   }
+  updateSessionMarkers();
+  updateRadiusCircle();
 }, { immediate: true });
 
 // Watch for active sessions changes
-watch(() => sharedSessions.value, (newSessions) => {
-  if (newSessions.length > 0 && mapInstance.value) {
-    updateSessionMarkers();
-  }
+watch(() => sharedSessions.value, () => {
+  updateSessionMarkers();
 }, { deep: true, immediate: true });
+
+// Carte prête (style chargé) : couche du cercle de rayon + marqueurs
+watch(() => mapStore.isInitialized, (ready) => {
+  if (ready) {
+    ensureRadiusLayer();
+    updateSessionMarkers();
+    if (mapStore.userLocation && showUserLocation.value) {
+      updateUserMarker();
+    }
+    updateRadiusCircle();
+  }
+}, { immediate: true });
 
 onUnmounted(() => {
   // Clean up user marker
@@ -183,8 +216,7 @@ onUnmounted(() => {
   // Clean up session markers
   sessionMarkers.value.forEach(marker => marker.remove());
   sessionMarkers.value.clear();
-  
-  mapInstance.value?.remove();
+
   mapStore.stopLocationWatch();
   mapStore.cleanup();
   off('sharing.new_session');
@@ -200,9 +232,10 @@ function startSharing() {
   router.push('/share');
 }
 
-// Create or update user location marker
+// Create or update user location marker (carte détenue par le store)
 function updateUserMarker() {
-  if (!mapInstance.value || !mapStore.userLocation) {
+  const map = mapStore.map;
+  if (!map || !mapStore.userLocation) {
     return;
   }
 
@@ -249,11 +282,11 @@ function updateUserMarker() {
     `<div style="min-width: 120px;"><strong>Ma position</strong><br>Précision: ${accuracy}</div>`
   ));
   
-  userMarker.value.addTo(mapInstance.value);
-  
+  userMarker.value.addTo(map);
+
   // Center map on user if it's the first location
-  if (mapInstance.value.getZoom() < 10) {
-    mapInstance.value.flyTo({
+  if (map.getZoom() < 10) {
+    map.flyTo({
       center: [position.coords.longitude, position.coords.latitude],
       zoom: 14,
       duration: 1000
@@ -261,7 +294,7 @@ function updateUserMarker() {
   }
 }
 
-// Toggle user location visibility
+// Toggle user location visibility (marqueur + cercle de rayon)
 function toggleUserLocation() {
   showUserLocation.value = !showUserLocation.value;
   if (!showUserLocation.value && userMarker.value) {
@@ -270,22 +303,95 @@ function toggleUserLocation() {
   } else if (showUserLocation.value && mapStore.userLocation) {
     updateUserMarker();
   }
+  updateRadiusCircle();
 }
 
-// Update session markers on the map
+// --- Cercle de rayon autour de l'utilisateur ---
+function circleGeoJSON(lat: number, lng: number, radiusMeters: number): any {
+  const R = 6371000;
+  const points = 64;
+  const coords: number[][] = [];
+  const latRad = (lat * Math.PI) / 180;
+  const lngRad = (lng * Math.PI) / 180;
+  for (let i = 0; i < points; i++) {
+    const bearing = ((i * 360) / points) * (Math.PI / 180);
+    const d = radiusMeters / R;
+    const lat2 = Math.asin(
+      Math.sin(latRad) * Math.cos(d) + Math.cos(latRad) * Math.sin(d) * Math.cos(bearing)
+    );
+    const lng2 =
+      lngRad +
+      Math.atan2(
+        Math.sin(bearing) * Math.sin(d) * Math.cos(latRad),
+        Math.cos(d) - Math.sin(latRad) * Math.sin(lat2)
+      );
+    coords.push([(lng2 * 180) / Math.PI, (lat2 * 180) / Math.PI]);
+  }
+  coords.push(coords[0]);
+  return {
+    type: 'FeatureCollection',
+    features: [
+      { type: 'Feature', geometry: { type: 'Polygon', coordinates: [coords] }, properties: {} },
+    ],
+  };
+}
+
+const EMPTY_GEOJSON: any = { type: 'FeatureCollection', features: [] };
+
+function ensureRadiusLayer() {
+  const map = mapStore.map;
+  if (!map) return;
+  const addLayer = () => {
+    if (!map.getSource('user-radius')) {
+      map.addSource('user-radius', { type: 'geojson', data: EMPTY_GEOJSON });
+      map.addLayer({
+        id: 'user-radius-fill',
+        type: 'fill',
+        source: 'user-radius',
+        paint: { 'fill-color': '#16A6A0', 'fill-opacity': 0.08 },
+      });
+      map.addLayer({
+        id: 'user-radius-line',
+        type: 'line',
+        source: 'user-radius',
+        paint: { 'line-color': '#16A6A0', 'line-width': 2, 'line-opacity': 0.6 },
+      });
+    }
+    updateRadiusCircle();
+  };
+  if (map.isStyleLoaded()) {
+    addLayer();
+  } else {
+    map.once('load', addLayer);
+  }
+}
+
+function updateRadiusCircle() {
+  const map = mapStore.map;
+  if (!map) return;
+  const source = map.getSource('user-radius') as maplibregl.GeoJSONSource | undefined;
+  if (!source) return;
+  const u = userCoords.value;
+  if (!u || !showUserLocation.value) {
+    source.setData(EMPTY_GEOJSON);
+    return;
+  }
+  source.setData(circleGeoJSON(u.latitude, u.longitude, RADIUS_METERS));
+}
+
+// Update session markers on the map (sessions dans le rayon uniquement)
 function updateSessionMarkers() {
-  if (!mapInstance.value) return;
+  const map = mapStore.map;
+  if (!map) return;
 
   // Clear existing session markers
   sessionMarkers.value.forEach(marker => marker.remove());
   sessionMarkers.value.clear();
 
-  // Add markers for each active session
-  sharedSessions.value.forEach(session => {
-    const position = session.positions?.[0] || 
-      (session.lastLatitude && session.lastLongitude ? 
-        { latitude: session.lastLatitude, longitude: session.lastLongitude } : null);
-    
+  // Add markers for each session within radius
+  sessionsInRadius.value.forEach(session => {
+    const position = sessionPosition(session);
+
     if (!position) return;
 
     const el = document.createElement('div');
@@ -299,30 +405,31 @@ function updateSessionMarkers() {
     el.style.alignItems = 'center';
     el.style.justifyContent = 'center';
     el.style.cursor = 'pointer';
-    
+
     const iconEl = document.createElement('span');
     iconEl.className = 'material-symbols-outlined';
     iconEl.style.fontSize = '14px';
     iconEl.style.color = 'white';
     iconEl.textContent = 'directions_bus';
     el.appendChild(iconEl);
-    
-    el.title = `Bus ${session.vehicle?.plateNumber || 'N/A'} - Ligne ${session.line?.code || 'N/A'}`;
-    
+
+    el.title = `Ligne ${session.line?.code || 'N/A'} - ${session.line?.name || ''}`;
+
     const marker = new maplibregl.Marker({ element: el, anchor: 'center' });
     marker.setLngLat([position.longitude, position.latitude]);
-    
+
     // Add popup
+    const dist = distanceLabel({ latitude: position.latitude, longitude: position.longitude });
     const popupContent = `
       <div style="min-width: 150px;">
-        <strong>Bus ${session.vehicle?.plateNumber || 'N/A'}</strong><br>
-        Ligne: ${session.line?.code || 'N/A'}<br>
-        Statut: ${session.status}
+        <strong>Ligne ${session.line?.code || 'N/A'}</strong><br>
+        ${session.line?.name || ''}<br>
+        Statut: ${session.status === 'ACTIVE' ? 'En direct' : session.status}${dist ? `<br>À ${dist} de vous` : ''}
       </div>
     `;
     marker.setPopup(new maplibregl.Popup({ offset: 25 }).setHTML(popupContent));
-    
-    marker.addTo(mapInstance.value);
+
+    marker.addTo(map);
     sessionMarkers.value.set(session.id, marker);
   });
 }
@@ -413,7 +520,7 @@ function updateSessionMarkers() {
         <div class="absolute top-gutter-md left-gutter-md right-gutter-md z-10 flex items-center justify-between pointer-events-none">
           <span class="pointer-events-auto inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded bg-surface text-primary border border-outline/15 shadow-sm">
             <span class="inline-block w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
-            <span class="font-label text-label-sm">{{ sharedSessions.length }} bus localisés</span>
+            <span class="font-label text-label-sm">{{ sessionsInRadius.length }} bus localisés</span>
           </span>
           <button type="button" @click="toggleUserLocation" aria-label="Afficher/Masquer ma position" class="pointer-events-auto inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface text-primary border border-outline/20 shadow-sm hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change" :class="{ 'bg-primary text-on-primary': showUserLocation }">
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">my_location</span>
