@@ -4,6 +4,7 @@ import router from './router';
 import { useAuthStore } from './stores/auth';
 import { useMapStore } from './stores/map';
 import { useSharingStore } from './stores/sharing';
+import InstallPrompt from './components/pwa/InstallPrompt.vue';
 
 const authStore = useAuthStore();
 const mapStore = useMapStore();
@@ -27,27 +28,6 @@ const handleKeyDown = (e: KeyboardEvent) => {
 };
 
 document.addEventListener('keydown', handleKeyDown);
-
-// Handle PWA install prompt
-let deferredPrompt: BeforeInstallPromptEvent | null = null;
-
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  deferredPrompt = e as BeforeInstallPromptEvent;
-  // Show install button in UI
-  authStore.setInstallPromptAvailable(true);
-});
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
-declare global {
-  interface WindowEventMap {
-    beforeinstallprompt: BeforeInstallPromptEvent;
-  }
-}
 </script>
 
 <template>
@@ -57,6 +37,7 @@ declare global {
         <component :is="Component" />
       </transition>
     </router-view>
+    <InstallPrompt />
   </div>
 </template>
 
