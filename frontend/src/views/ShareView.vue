@@ -123,6 +123,11 @@ function onConsentChange() {
 
 async function startSharing() {
   if (!canStart.value || !selectedLine.value) return;
+  // Garde anti-doublon : un partage est déjà actif sur cet appareil
+  if (sharingStore.hasActiveShare && sharingStore.currentSession) {
+    router.push({ name: 'share-session', params: { token: sharingStore.currentSession.sessionToken } });
+    return;
+  }
   try {
     const session = await sharingStore.startSession({
       lineId: selectedLine.value,

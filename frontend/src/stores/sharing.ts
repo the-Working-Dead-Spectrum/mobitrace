@@ -29,6 +29,11 @@ export const useSharingStore = defineStore('sharing', () => {
   const isSuspectedEnd = computed(() => sessionStatus.value === 'SUSPECTED_END');
   const isTerminusReached = computed(() => sessionStatus.value === 'TERMINUS_REACHED');
   const isStopped = computed(() => ['STOPPED', 'EXPIRED'].includes(sessionStatus.value));
+  // Une session est en cours tant qu'elle n'est ni terminée ni supprimée :
+  // c'est l'état utilisé par le bandeau persistant et les gardes anti-doublon
+  const hasActiveShare = computed(() =>
+    !!currentSession.value && ['PENDING', 'ACTIVE', 'SUSPECTED_END'].includes(sessionStatus.value)
+  );
   const canSharePosition = computed(() => isActive.value);
   const lastPosition = computed(() => positions.value[positions.value.length - 1] || null);
   const currentPosition = computed(() => lastPosition.value || (currentSession.value ? {
@@ -118,6 +123,13 @@ export const useSharingStore = defineStore('sharing', () => {
       await sharingApi.stopSession(currentSession.value.id, data);
       currentSession.value = { ...currentSession.value, status: 'STOPPED', endedAt: new Date().toISOString() };
       isSharing.value = false;
+      // La session est supprimée côté serveur : oublier le token local
+      // (currentSession reste en mémoire pour l'écran récapitulatif)
+      try {
+        localStorage.removeItem('sharing_session_token');
+      } catch {
+        // storage unavailable
+      }
       stopPositionWatch();
       cleanup();
     } catch (err: any) {
@@ -156,15 +168,34 @@ export const useSharingStore = defineStore('sharing', () => {
     }
   }
 
-  async function restoreSession() {
-    const token = localStorage.getItem('sharing_session_token');
-    if (token) {
-      try {
-        await loadSession(token);
-      } catch {
-        localStorage.removeItem('sharing_session_token');
-      }
+  // Restauration mémoïsée : la garde de route /share peut l'attendre sans relancer le chargement
+  let restorePromise: Promise<void> | null = null;
+
+  function restoreSession(): Promise<void> {
+    if (!restorePromise) {
+      restorePromise = (async () => {
+        const token = localStorage.getItem('sharing_session_token');
+        if (!token) return;
+        try {
+          await loadSession(token);
+          // Session terminée côté serveur (terminus, arrêt, expiration) :
+          // invalider l'état local pour libérer un nouveau partage
+          if (currentSession.value && !hasActiveShare.value) {
+            clearSession();
+            return;
+          }
+          // Reprise d'un partage ACTIVE après redémarrage de l'app :
+          // relancer l'envoi des positions (consentement déjà donné)
+          if (isActive.value) {
+            isSharing.value = true;
+            startPositionWatch();
+          }
+        } catch {
+          localStorage.removeItem('sharing_session_token');
+        }
+      })();
     }
+    return restorePromise;
   }
 
   function setupSocketListeners() {
@@ -297,6 +328,7 @@ export const useSharingStore = defineStore('sharing', () => {
     isTerminusReached,
     isStopped,
     canSharePosition,
+    hasActiveShare,
     lastPosition,
     currentPosition,
     // Actions

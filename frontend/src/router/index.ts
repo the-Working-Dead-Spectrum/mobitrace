@@ -88,7 +88,18 @@ const router = createRouter({
 router.beforeEach(async (to, from, next) => {
   // Set document title
   document.title = to.meta.title as string || 'MobiTrace';
-  
+
+  // Anti-doublon : impossible de démarrer un second partage sur cet appareil.
+  // La route /share (formulaire) redirige vers ma session déjà active.
+  if (to.name === 'share') {
+    const sharingStore = (await import('@/stores/sharing')).useSharingStore();
+    await sharingStore.restoreSession();
+    if (sharingStore.hasActiveShare && sharingStore.currentSession) {
+      next({ name: 'share-session', params: { token: sharingStore.currentSession.sessionToken } });
+      return;
+    }
+  }
+
   // Check auth requirement
   if (to.meta.requiresAuth) {
     const authStore = (await import('@/stores/auth')).useAuthStore();

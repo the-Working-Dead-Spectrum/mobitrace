@@ -4,12 +4,14 @@ import { useRouter } from 'vue-router';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useMapStore } from '@/stores/map';
+import { useSharingStore } from '@/stores/sharing';
 import BottomNav from '@/components/layout/BottomNav.vue';
 import { sharingApi } from '@/services/api';
 import { useSocket } from '@/composables/useSocket';
 
 const router = useRouter();
 const mapStore = useMapStore();
+const sharingStore = useSharingStore();
 const { socket, connect, on, off } = useSocket();
 
 const mapRef = ref<HTMLElement | null>(null);
@@ -262,10 +264,13 @@ function startSharing() {
   router.push('/share');
 }
 
-// CTA pédagogique : en mode attente (grisé), un tap bascule en mode « à bord »
+// CTA pédagogique : en mode attente (grisé), un tap bascule en mode « à bord ».
+// Déjà en partage : jamais de seconde session, on retourne à la mienne.
 function onCtaTap() {
   if (intent.value === 'wait') {
     switchIntent('board');
+  } else if (sharingStore.hasActiveShare && sharingStore.currentSession) {
+    router.push({ name: 'share-session', params: { token: sharingStore.currentSession.sessionToken } });
   } else {
     startSharing();
   }

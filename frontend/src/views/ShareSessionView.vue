@@ -60,7 +60,7 @@ onMounted(async () => {
   if (token.value) {
     try {
       await sharingStore.loadSession(token.value);
-      if (sharingStore.isPending) {
+      if (sharingStore.isPending || (sharingStore.isActive && !sharingStore.isSharing)) {
         await sharingStore.giveConsent();
       }
     } catch (err) {

@@ -5,6 +5,7 @@ import { useAuthStore } from './stores/auth';
 import { useMapStore } from './stores/map';
 import { useSharingStore } from './stores/sharing';
 import InstallPrompt from './components/pwa/InstallPrompt.vue';
+import ActiveShareBanner from './components/sharing/ActiveShareBanner.vue';
 
 const authStore = useAuthStore();
 const mapStore = useMapStore();
@@ -37,6 +38,7 @@ document.addEventListener('keydown', handleKeyDown);
         <component :is="Component" />
       </transition>
     </router-view>
+    <ActiveShareBanner />
     <InstallPrompt />
   </div>
 </template>

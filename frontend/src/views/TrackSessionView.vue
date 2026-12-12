@@ -608,6 +608,15 @@ const boardStopSearch = ref('');
 const boardConsentGiven = ref(false);
 const boardSubmitting = ref(false);
 const boardError = ref<string | null>(null);
+// Déjà en partage sur cet appareil : pas de seconde session, accès direct à la mienne
+const alreadySharingNotice = ref(false);
+
+function goMySession() {
+  const token = sharingStore.currentSession?.sessionToken;
+  if (token) {
+    router.push({ name: 'share-session', params: { token } });
+  }
+}
 
 const filteredBoardStops = computed(() => {
   const q = boardStopSearch.value.trim().toLowerCase();
@@ -630,6 +639,11 @@ function onBoardConsentChange() {
 }
 
 function goShare() {
+  // Un partage est déjà actif sur cet appareil : ne pas en démarrer un second
+  if (sharingStore.hasActiveShare && sharingStore.currentSession) {
+    alreadySharingNotice.value = true;
+    return;
+  }
   boardDestinationType.value = 'terminus';
   boardAlightingStop.value = null;
   boardStopSearch.value = '';
@@ -654,6 +668,12 @@ function selectBoardStop(stop: { code: string; name: string }) {
 
 async function confirmBoardSharing() {
   if (!canConfirmBoard.value || !session.value || boardSubmitting.value) return;
+  // Garde anti-doublon (session démarrée entre-temps, ex. autre onglet)
+  if (sharingStore.hasActiveShare && sharingStore.currentSession) {
+    showBoardConfirm.value = false;
+    alreadySharingNotice.value = true;
+    return;
+  }
   boardSubmitting.value = true;
   boardError.value = null;
   try {
@@ -894,6 +914,17 @@ watch(() => sessionToken.value, async (newToken) => {
             </li>
           </ol>
         </section>
+
+        <!-- Déjà en partage sur cet appareil -->
+        <div v-if="alreadySharingNotice && sharingStore.hasActiveShare && sharingStore.currentSession" role="status" class="bg-primary text-on-primary rounded-lg border border-on-primary/20 p-gutter-md flex items-center justify-between gap-gutter-sm shadow-sm">
+          <p class="font-body text-body-sm text-pretty">
+            Vous partagez déjà votre position (Ligne {{ sharingStore.currentSession.line?.code || '?' }} · {{ sharingStore.currentSession.direction === 'retour' ? 'Retour' : 'Aller' }}).
+          </p>
+          <button type="button" @click="goMySession" class="inline-flex items-center justify-center gap-1 px-gutter-md min-h-[40px] rounded-md bg-secondary text-on-secondary font-label shrink-0 hover:opacity-90 transition-opacity">
+            <span>Mon partage</span>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_right</span>
+          </button>
+        </div>
 
         <!-- Actions -->
         <div class="flex flex-col gap-gutter-sm">
