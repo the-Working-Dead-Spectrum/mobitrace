@@ -24,6 +24,25 @@ const showUserLocation = ref(true);
 // Double intention (maquette Option B) : 'wait' = j'attends un bus, 'board' = je suis à bord
 const intent = ref<'wait' | 'board'>('wait');
 
+// Coach mark de première visite : explique les deux options au premier contact
+const COACH_KEY = 'mt-intent-coach-seen';
+const coachVisible = ref(false);
+
+const intentHint = computed(() =>
+  intent.value === 'wait'
+    ? 'Vous voyez les bus localisés autour de vous.'
+    : "Votre position aidera les voyageurs à l'arrêt."
+);
+
+function dismissCoach() {
+  coachVisible.value = false;
+  try {
+    localStorage.setItem(COACH_KEY, '1');
+  } catch {
+    // storage unavailable
+  }
+}
+
 // Bus localisés récemment, agrégés par ligne + direction (cartes « Localisés à proximité »)
 const activeLines = ref<any[]>([]);
 
@@ -92,6 +111,7 @@ const nearbyBuses = computed(() => {
 
 function switchIntent(mode: 'wait' | 'board') {
   intent.value = mode;
+  if (coachVisible.value) dismissCoach();
 }
 
 function formatAge(entry: any): string {
@@ -148,6 +168,16 @@ function stopSessionsRefresh() {
 }
 
 onMounted(() => {
+  // Coach mark première visite (une seule fois, persisté localement)
+  try {
+    if (localStorage.getItem(COACH_KEY) !== '1') {
+      coachVisible.value = true;
+      setTimeout(() => dismissCoach(), 10000);
+    }
+  } catch {
+    // storage unavailable
+  }
+
   if (mapRef.value) {
     mapStore.initialize(mapRef.value);
     mapStore.startLocationWatch();
@@ -230,6 +260,15 @@ function handleSearch() {
 
 function startSharing() {
   router.push('/share');
+}
+
+// CTA pédagogique : en mode attente (grisé), un tap bascule en mode « à bord »
+function onCtaTap() {
+  if (intent.value === 'wait') {
+    switchIntent('board');
+  } else {
+    startSharing();
+  }
 }
 
 // Create or update user location marker (carte détenue par le store)
@@ -437,8 +476,8 @@ function updateSessionMarkers() {
 
 <template>
   <div class="min-h-screen w-full max-w-[390px] mx-auto bg-background flex flex-col">
-    <!-- App Header with Dual-Intent Switcher -->
-    <header class="bg-primary text-on-primary px-page-margin pt-gutter-md pb-gutter-md flex flex-col gap-gutter-md">
+    <!-- App Header -->
+    <header class="bg-primary text-on-primary px-page-margin pt-gutter-md pb-gutter-md flex items-center justify-between gap-gutter-sm">
       <div class="flex items-center justify-between gap-gutter-sm">
         <div class="flex items-center gap-gutter-sm">
           <span class="inline-flex items-center justify-center w-9 h-9 rounded bg-secondary text-on-secondary" aria-hidden="true">
@@ -454,21 +493,42 @@ function updateSessionMarkers() {
         </router-link>
       </div>
 
-      <!-- Dual-Mode Intent Switcher (Waiting vs Onboard) -->
-      <div class="bg-surface/10 rounded-md p-1 grid grid-cols-2 gap-1" role="tablist" aria-label="Votre situation actuelle">
-        <button type="button" role="tab" :aria-selected="intent === 'wait'" @click="switchIntent('wait')" class="min-h-[40px] px-gutter-sm rounded font-label flex items-center justify-center gap-1.5 transition-colors duration-state-change ease-state-change" :class="intent === 'wait' ? 'bg-surface text-primary' : 'bg-transparent text-on-primary hover:bg-surface/10'">
-          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hail</span>
-          <span class="font-label text-label-sm">J'attends un bus</span>
-        </button>
-        <button type="button" role="tab" :aria-selected="intent === 'board'" @click="switchIntent('board')" class="min-h-[40px] px-gutter-sm rounded font-label flex items-center justify-center gap-1.5 transition-colors duration-state-change ease-state-change" :class="intent === 'board' ? 'bg-surface text-primary' : 'bg-transparent text-on-primary hover:bg-surface/10'">
-          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">share_location</span>
-          <span class="font-label text-label-sm">Je suis à bord</span>
-        </button>
-      </div>
     </header>
 
     <!-- Main Content -->
     <main class="flex-1 flex flex-col gap-gutter-md px-page-margin pt-gutter-md pb-gutter-lg overflow-y-auto">
+      <!-- Double intention : deux usages explicites (attente vs à bord) -->
+      <section aria-label="Votre situation actuelle" class="flex flex-col gap-gutter-xs">
+        <div v-if="coachVisible" class="bg-primary text-on-primary rounded-md px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm shadow-sm" role="status">
+          <p class="font-body text-body-sm text-pretty flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">touch_app</span>
+            <span>Deux usages : attendre un bus ou être à bord — touchez pour basculer.</span>
+          </p>
+          <button type="button" @click="dismissCoach" aria-label="Fermer l'aide" class="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded hover:bg-surface/10 transition-colors">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-sm" role="radiogroup" aria-label="Votre situation actuelle">
+          <button type="button" role="radio" :aria-checked="intent === 'wait'" @click="switchIntent('wait')" class="min-h-[72px] rounded-lg border p-gutter-md flex flex-col items-start gap-1 text-left transition-all duration-state-change ease-state-change" :class="intent === 'wait' ? 'border-2 border-secondary bg-surface text-on-surface shadow-sm' : 'border border-outline/20 bg-surface/70 text-on-surface hover:border-secondary'">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded" :class="intent === 'wait' ? 'bg-secondary text-on-secondary' : 'bg-background text-primary'" aria-hidden="true">
+              <span class="material-symbols-outlined text-[18px]">hail</span>
+            </span>
+            <span class="font-title text-title-sm text-on-surface">J'attends un bus</span>
+            <span class="font-body text-body-sm text-on-surface/70">Consulter les bus proches</span>
+          </button>
+          <button type="button" role="radio" :aria-checked="intent === 'board'" @click="switchIntent('board')" class="min-h-[72px] rounded-lg border p-gutter-md flex flex-col items-start gap-1 text-left transition-all duration-state-change ease-state-change" :class="intent === 'board' ? 'border-2 border-secondary bg-surface text-on-surface shadow-sm' : 'border border-outline/20 bg-surface/70 text-on-surface hover:border-secondary'" :aria-describedby="coachVisible ? 'intent-coach-hint' : undefined">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded" :class="intent === 'board' ? 'bg-secondary text-on-secondary' : 'bg-background text-primary'" aria-hidden="true">
+              <span class="material-symbols-outlined text-[18px]" :class="{ 'animate-pulse': coachVisible }">share_location</span>
+            </span>
+            <span class="font-title text-title-sm text-on-surface">Je suis à bord</span>
+            <span class="font-body text-body-sm text-on-surface/70">Partager ma position</span>
+          </button>
+        </div>
+
+        <p id="intent-coach-hint" class="font-body text-body-sm text-on-surface/75 text-center" role="status">{{ intentHint }}</p>
+      </section>
+
       <!-- Search Bar -->
       <form role="search" class="w-full flex items-center bg-surface text-on-surface rounded-md border border-outline/20 shadow-sm px-gutter-md min-h-[48px] gap-gutter-sm focus-within:border-secondary" @submit.prevent="handleSearch">
         <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">search</span>
@@ -531,11 +591,16 @@ function updateSessionMarkers() {
         <div ref="mapRef" class="relative w-full h-[230px] bg-background"></div>
       </section>
 
-      <!-- Pinned Action Bar -->
-      <button type="button" @click="startSharing" :disabled="intent === 'wait'" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-14 px-gutter-md py-gutter-md rounded-md font-label shadow-sm active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-all duration-state-change ease-state-change mt-auto" :class="intent === 'board' ? 'bg-secondary text-on-secondary hover:opacity-90 ring-2 ring-primary ring-offset-2 ring-offset-background' : 'bg-surface text-on-surface/40 border border-outline/20 cursor-not-allowed'">
-        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">share_location</span>
-        <span class="font-label text-label-lg">Je partage ma position dans le bus</span>
-      </button>
+      <!-- Pinned Action Bar (pédagogique : en attente, le tap bascule à bord) -->
+      <div class="flex flex-col gap-gutter-xs mt-auto">
+        <button type="button" @click="onCtaTap" :aria-label="intent === 'wait' ? 'Passer en mode Je suis à bord pour partager votre position' : 'Je partage ma position dans le bus'" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-14 px-gutter-md py-gutter-md rounded-md font-label shadow-sm active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-all duration-state-change ease-state-change" :class="intent === 'board' ? 'bg-secondary text-on-secondary hover:opacity-90 ring-2 ring-primary ring-offset-2 ring-offset-background' : 'bg-surface text-on-surface/40 border border-outline/20 hover:border-secondary hover:text-on-surface/70'">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">share_location</span>
+          <span class="font-label text-label-lg">Je partage ma position dans le bus</span>
+        </button>
+        <p class="font-body text-body-sm text-on-surface/70 text-center">
+          {{ intent === 'wait' ? 'Passez en mode « Je suis à bord » pour partager votre position.' : "Vous aidez les voyageurs à l'arrêt à suivre votre bus en temps réel." }}
+        </p>
+      </div>
     </main>
 
     <!-- Bottom Navigation -->
