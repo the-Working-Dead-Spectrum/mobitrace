@@ -110,6 +110,17 @@ function selectDirection(idx: number) {
 
 const canStart = computed(() => consentGiven.value && !!selectedLine.value);
 
+// Consentement mémorisé localement (donné lors d'un partage précédent)
+function onConsentChange() {
+  if (!consentGiven.value) {
+    try {
+      localStorage.removeItem('mt-consent-given');
+    } catch {
+      // storage unavailable
+    }
+  }
+}
+
 async function startSharing() {
   if (!canStart.value || !selectedLine.value) return;
   try {
@@ -134,6 +145,15 @@ function goBack() {
 }
 
 onMounted(() => {
+  // Consentement déjà donné lors d'un partage précédent : ne pas le redemander
+  try {
+    if (localStorage.getItem('mt-consent-given') === '1') {
+      consentGiven.value = true;
+    }
+  } catch {
+    // storage unavailable
+  }
+
   if (mapStore.lines.length === 0) {
     mapStore.loadLines();
   }
@@ -250,7 +270,7 @@ onMounted(() => {
           Votre position est partagée anonymement pendant le trajet pour aider les voyageurs à l'arrêt. Vous pouvez l'arrêter à tout moment.
         </p>
         <label class="flex items-start gap-gutter-sm bg-background rounded p-gutter-md border border-outline/15 cursor-pointer select-none">
-          <input v-model="consentGiven" type="checkbox" class="w-5 h-5 mt-0.5 rounded-sm border-outline/40 text-secondary focus:ring-secondary shrink-0">
+          <input v-model="consentGiven" @change="onConsentChange" type="checkbox" class="w-5 h-5 mt-0.5 rounded-sm border-outline/40 text-secondary focus:ring-secondary shrink-0">
           <span class="font-body text-body-sm text-on-surface font-normal">
             J'accepte de partager ma position pendant ce trajet en bus SOTRA.
           </span>

@@ -619,11 +619,26 @@ const canConfirmBoard = computed(
   () => boardConsentGiven.value && (boardDestinationType.value === 'terminus' || !!boardAlightingStop.value)
 );
 
+function onBoardConsentChange() {
+  if (!boardConsentGiven.value) {
+    try {
+      localStorage.removeItem('mt-consent-given');
+    } catch {
+      // storage unavailable
+    }
+  }
+}
+
 function goShare() {
   boardDestinationType.value = 'terminus';
   boardAlightingStop.value = null;
   boardStopSearch.value = '';
-  boardConsentGiven.value = false;
+  // Consentement mémorisé localement : ne pas le redemander à chaque fois
+  try {
+    boardConsentGiven.value = localStorage.getItem('mt-consent-given') === '1';
+  } catch {
+    boardConsentGiven.value = false;
+  }
   boardError.value = null;
   showBoardConfirm.value = true;
 }
@@ -995,7 +1010,7 @@ watch(() => sessionToken.value, async (newToken) => {
 
         <!-- Consentement explicite -->
         <label class="flex items-start gap-gutter-sm cursor-pointer">
-          <input type="checkbox" v-model="boardConsentGiven" class="mt-0.5 w-5 h-5 shrink-0 accent-[#123C43]">
+          <input type="checkbox" v-model="boardConsentGiven" @change="onBoardConsentChange" class="mt-0.5 w-5 h-5 shrink-0 accent-[#123C43]">
           <span class="font-body text-body-sm text-on-surface/85 text-pretty">
             J'accepte de partager ma position GPS dans ce bus. Ma position sera visible publiquement, sans compte.
           </span>

@@ -76,6 +76,14 @@ export const useSharingStore = defineStore('sharing', () => {
       currentSession.value = dataResp;
       isSharing.value = true;
 
+      // Mémoriser le consentement localement pour ne pas le redemander
+      // à chaque démarrage de partage (révocable en décochant la case)
+      try {
+        localStorage.setItem('mt-consent-given', '1');
+      } catch {
+        // storage unavailable
+      }
+
       // Start watching position
       startPositionWatch();
     } catch (err: any) {
