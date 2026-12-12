@@ -532,7 +532,7 @@ function updateSessionMarkers() {
       </section>
 
       <!-- Pinned Action Bar -->
-      <button type="button" @click="startSharing" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-14 px-gutter-md py-gutter-md rounded-md bg-secondary text-on-secondary font-label shadow-sm hover:opacity-90 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-all duration-state-change ease-state-change mt-auto" :class="{ 'ring-2 ring-primary ring-offset-2 ring-offset-background': intent === 'board' }">
+      <button type="button" @click="startSharing" :disabled="intent === 'wait'" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-14 px-gutter-md py-gutter-md rounded-md font-label shadow-sm active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-all duration-state-change ease-state-change mt-auto" :class="intent === 'board' ? 'bg-secondary text-on-secondary hover:opacity-90 ring-2 ring-primary ring-offset-2 ring-offset-background' : 'bg-surface text-on-surface/40 border border-outline/20 cursor-not-allowed'">
         <span class="material-symbols-outlined text-[22px]" aria-hidden="true">share_location</span>
         <span class="font-label text-label-lg">Je partage ma position dans le bus</span>
       </button>
