@@ -75,7 +75,9 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (timer) clearInterval(timer);
-  sharingStore.cleanup();
+  // Ne pas arrêter le partage ici : quitter cette page (navigation, bandeau
+  // « En partage ») ne doit pas couper l'envoi des positions. L'arrêt
+  // explicite (stopSession) et les fins automatiques nettoient le store.
 });
 
 async function stopSharing() {

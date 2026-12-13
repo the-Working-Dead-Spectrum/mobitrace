@@ -225,10 +225,11 @@ export class SharingService {
       throw new BadRequestException(`Cannot share position: session is ${session.status}`);
     }
 
-    // Validate position accuracy
-    if (data.accuracy > 100) {
-      throw new BadRequestException('GPS accuracy too low (>100m)');
-    }
+    // Accuracy validation: positions with poor GPS accuracy are kept as
+    // best-available estimates but flagged as not validated, instead of
+    // being rejected (which would freeze lastPositionAt and make the
+    // session look expired to everyone else).
+    const isValidated = data.accuracy <= 100;
 
     // Save position
     const position = await this.prisma.sharedPosition.create({
@@ -240,6 +241,7 @@ export class SharingService {
         speed: data.speed,
         heading: data.heading,
         accuracy: data.accuracy,
+        isValidated,
         timestamp: new Date(data.timestamp),
       },
     });
