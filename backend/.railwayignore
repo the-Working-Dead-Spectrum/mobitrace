@@ -1,0 +1,16 @@
+# Railway deployment - ignore local files
+node_modules
+dist
+*.log
+.env
+.env.local
+.env.*.local
+.vercel
+coverage
+*.tsbuildinfo
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
