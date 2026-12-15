@@ -1,13 +1,13 @@
 # Build stage
-FROM node:20-alpine AS builder
+FROM node:20-slim AS builder
 WORKDIR /app
 COPY backend/package*.json ./
 RUN npm ci
 COPY backend/ ./
-RUN npx prisma generate && npm run build
+RUN PRISMA_CLI_BINARY_TARGETS=linux-glibc npx prisma generate && npm run build
 
 # Production stage
-FROM node:20-alpine AS runner
+FROM node:20-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder /app/node_modules ./node_modules
